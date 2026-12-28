@@ -1,0 +1,34 @@
+name: CI — Docker Build Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/docker/**"
+      - "services/**/Dockerfile"
+      - "ai/**/Dockerfile"
+      - "apps/web/Dockerfile"
+      - ".github/workflows/ci-docker.yml"
+  pull_request:
+    paths:
+      - "infra/docker/**"
+      - "services/**/Dockerfile"
+      - "ai/**/Dockerfile"
+      - "apps/web/Dockerfile"
+      - ".github/workflows/ci-docker.yml"
+
+jobs:
+  docker-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose syntax
+        run: docker compose -f infra/docker/docker-compose.yml config -q
+      - name: Build Python AI Orchestrator image
+        run: docker build -t terra-prime/ai-orchestrator:ci ai/ai-orchestrator-service
+      - name: Build Frontend Web image
+        run: docker build -t terra-prime/web:ci apps/web
+      - name: Build API Gateway & Platform Core images
+        run: |
+          docker build -t terra-prime/api-gateway:ci -f services/api-gateway/Dockerfile .
+          docker build -t terra-prime/platform-core:ci -f services/platform-core-service/Dockerfile .

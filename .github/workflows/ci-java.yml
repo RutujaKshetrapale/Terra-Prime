@@ -1,0 +1,29 @@
+name: CI — Java Build & Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pom.xml"
+      - "libs/java-common/**"
+      - "services/**"
+      - ".github/workflows/ci-java.yml"
+  pull_request:
+    paths:
+      - "pom.xml"
+      - "libs/java-common/**"
+      - "services/**"
+      - ".github/workflows/ci-java.yml"
+
+jobs:
+  java-build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build and run JUnit 5 tests
+        run: mvn -B test

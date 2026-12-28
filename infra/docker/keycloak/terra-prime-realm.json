@@ -1,0 +1,49 @@
+{
+  "realm": "terra-prime-local",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "terra-prime-bff",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-bff-client-secret-placeholder",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/login/oauth2/code/keycloak",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "roles": {
+    "realm": [
+      { "name": "ORG_ADMIN" },
+      { "name": "ENGINEER" },
+      { "name": "VIEWER" }
+    ]
+  },
+  "users": [
+    {
+      "username": "dev-engineer",
+      "email": "dev@terraprime.local",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-dev-user-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["ENGINEER", "VIEWER"]
+    }
+  ]
+}

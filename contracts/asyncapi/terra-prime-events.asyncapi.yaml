@@ -1,0 +1,40 @@
+asyncapi: 3.0.0
+info:
+  title: TERRA PRIME Domain Events
+  version: 0.1.0-stage1
+  description: >
+    Stage 1 AsyncAPI 3.0 foundation defining the canonical event envelope
+    and core Google Cloud Pub/Sub channel topology.
+channels:
+  repositoryScanRequested:
+    address: tp.codeintel.scan-cmd
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  apiDiscovered:
+    address: tp.registry.api
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  compatibilityAssessmentCompleted:
+    address: tp.compat.evt
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  releaseRiskCalculated:
+    address: tp.release.risk
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  approvalCompleted:
+    address: tp.governance.approval
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+components:
+  messages:
+    CanonicalEventEnvelope:
+      name: CanonicalEventEnvelope
+      contentType: application/json
+      payload:
+        $ref: "./schemas/event-envelope.schema.json"

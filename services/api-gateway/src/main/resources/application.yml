@@ -1,0 +1,50 @@
+server:
+  port: ${API_GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: platform-core
+          uri: ${PLATFORM_CORE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/platform/**
+        - id: api-registry
+          uri: ${API_REGISTRY_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/registry/**
+        - id: code-intelligence
+          uri: ${CODE_INTELLIGENCE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/code-intel/**,/webhooks/github
+        - id: dependency-graph
+          uri: ${DEPENDENCY_GRAPH_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/v1/dependencies/**
+        - id: release-governance
+          uri: ${RELEASE_GOVERNANCE_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/v1/releases/**
+        - id: ai-orchestrator
+          uri: ${AI_ORCHESTRATOR_URL:http://localhost:8000}
+          predicates:
+            - Path=/api/v1/ai/**
+
+springdoc:
+  api-docs:
+    version: OPENAPI_3_1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ} %-5level [%X{correlationId:-none}] %logger{36} - %msg%n"

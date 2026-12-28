@@ -1,0 +1,71 @@
+openapi: 3.1.0
+info:
+  title: TERRA PRIME Platform Foundation API
+  version: 0.1.0-stage1
+  description: >
+    Baseline Stage 1 OpenAPI 3.1 specification establishing /api/v1 conventions,
+    RFC 9457 Problem Details error schema, and service health/status endpoints.
+servers:
+  - url: http://localhost:8080
+    description: Local API Gateway
+paths:
+  /api/v1/system/status:
+    get:
+      operationId: getSystemStatus
+      summary: Retrieve platform foundation status
+      tags:
+        - System
+      responses:
+        "200":
+          description: Service foundation status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemStatusResponse"
+        "500":
+          description: Internal error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+components:
+  schemas:
+    SystemStatusResponse:
+      type: object
+      required:
+        - service
+        - status
+        - stage
+        - correlationId
+      properties:
+        service:
+          type: string
+          example: platform-core-service
+        status:
+          type: string
+          enum: [UP, DEGRADED, DOWN]
+        stage:
+          type: string
+          example: stage-1-foundation
+        correlationId:
+          type: string
+    ProblemDetail:
+      type: object
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        correlationId:
+          type: string

@@ -1,0 +1,35 @@
+server:
+  port: ${DEPENDENCY_GRAPH_PORT:8084}
+
+spring:
+  application:
+    name: dependency-graph-service
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}
+    username: ${POSTGRES_USER:terra_prime_dev}
+    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+    hikari:
+      maximum-pool-size: 10
+      connection-init-sql: "RESET app.current_tenant_id"
+  flyway:
+    enabled: true
+    schemas: dependency
+    default-schema: dependency
+    baseline-on-migrate: true
+
+springdoc:
+  api-docs:
+    version: OPENAPI_3_1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ} %-5level [%X{correlationId:-none}][%X{tenantId:-none}] %logger{36} - %msg%n"
