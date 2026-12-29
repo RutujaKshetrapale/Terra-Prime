@@ -24,3 +24,25 @@ jobs:
       - uses: open-policy-agent/setup-opa@v2
       - name: Run OPA Rego unit tests
         run: opa test contracts/opa/policies -v
+
+  contract-syntax-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate OpenAPI 3.1, AsyncAPI 3.0 & Event Envelope JSON Schema
+        run: |
+          pip install pyyaml jsonschema
+          python -c "
+          import json, yaml, jsonschema
+          oa = yaml.safe_load(open('contracts/openapi/terra-prime-platform.openapi.yaml'))
+          assert oa['openapi'].startswith('3.1.'), 'Expected OpenAPI 3.1'
+          assert '/api/v1/services' in oa['paths'] and '/api/v1/apis/{apiId}/versions' in oa['paths']
+          aa = yaml.safe_load(open('contracts/asyncapi/terra-prime-events.asyncapi.yaml'))
+          assert aa['asyncapi'].startswith('3.0.'), 'Expected AsyncAPI 3.0'
+          env_schema = json.load(open('contracts/asyncapi/schemas/event-envelope.schema.json'))
+          jsonschema.Draft202012Validator.check_schema(env_schema)
+          print('Contracts validated:', len(oa['paths']), 'OpenAPI paths,', len(aa['channels']), 'AsyncAPI channels')
+          "

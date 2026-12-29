@@ -8,6 +8,8 @@ import {
   LogOut,
   AlertTriangle,
   LayoutDashboard,
+  Boxes,
+  BookOpen,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,9 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { to: "/", label: "Overview", icon: LayoutDashboard, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
+  { to: "/registry", label: "API Registry", icon: BookOpen, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
+  { to: "/services", label: "Services", icon: Boxes, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
+  { to: "/apis", label: "API Inventory", icon: Layers, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/tenants", label: "Tenants", icon: Building2, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/teams", label: "Teams", icon: Users, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/members", label: "Members & Roles", icon: Shield, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
@@ -100,7 +105,7 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Badge>Stage 2 Identity & Governance</Badge>
+            <Badge>Stage 3 API Registry</Badge>
             <Button variant="outline" size="sm" onClick={() => void logout()}>
               <LogOut className="mr-1.5 h-3.5 w-3.5" />
               Sign Out

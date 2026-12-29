@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info:
+  title: Payments Core API
+  version: 1.0.0
+  description: Enterprise payment initiation and settlement endpoints.
+servers:
+  - url: https://api.payments.terraprime.local/v1
+tags:
+  - name: Payments
+  - name: Legacy
+security:
+  - bearerAuth: []
+paths:
+  /v1/payments/{paymentId}:
+    get:
+      operationId: getPaymentById
+      summary: Retrieve payment status and settlement amount
+      tags: [Payments]
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceipt"
+  /v1/payments:
+    post:
+      operationId: createPayment
+      summary: Authorize a payment intent
+      tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+      responses:
+        "201":
+          description: Payment authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceipt"
+  /v1/payments/legacy-status:
+    get:
+      operationId: getLegacyPaymentStatus
+      summary: Legacy polling endpoint
+      deprecated: true
+      tags: [Legacy]
+      responses:
+        "200":
+          description: Legacy status string
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreatePaymentRequest:
+      type: object
+      required:
+        - amountMinor
+        - currency
+      properties:
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+          exclusiveMinimum: true
+        currency:
+          type: string
+        failureNote:
+          type: string
+          nullable: true
+    PaymentReceipt:
+      type: object
+      required:
+        - paymentId
+        - status
+      properties:
+        paymentId:
+          type: string
+        status:
+          type: string
+          enum: [AUTHORIZED, SETTLED, FAILED]
+        reversalRef:
+          $ref: "#/components/schemas/ReversalDetails"
+          nullable: true
+    ReversalDetails:
+      type: object
+      properties:
+        reason:
+          type: string

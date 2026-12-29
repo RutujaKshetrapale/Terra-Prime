@@ -9,6 +9,12 @@ import { TenantsPage } from "@/features/tenants/TenantsPage";
 import { TeamsPage } from "@/features/teams/TeamsPage";
 import { MembersPage } from "@/features/members/MembersPage";
 import { AuditLogsPage } from "@/features/audit/AuditLogsPage";
+import { RegistryOverviewPage } from "@/features/registry/RegistryOverviewPage";
+import { ServicesPage } from "@/features/registry/ServicesPage";
+import { ServiceDetailPage } from "@/features/registry/ServiceDetailPage";
+import { ApisPage } from "@/features/registry/ApisPage";
+import { ApiDetailPage } from "@/features/registry/ApiDetailPage";
+import { ApiVersionDetailPage } from "@/features/registry/ApiVersionDetailPage";
 
 export function AppRoutes() {
   return (
@@ -17,6 +23,12 @@ export function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route path="/" element={<OverviewPage />} />
+          <Route path="/registry" element={<RegistryOverviewPage />} />
+          <Route path="/services" element={<ServicesPage />} />
+          <Route path="/services/:serviceId" element={<ServiceDetailPage />} />
+          <Route path="/apis" element={<ApisPage />} />
+          <Route path="/apis/:apiId" element={<ApiDetailPage />} />
+          <Route path="/apis/:apiId/versions/:versionId" element={<ApiVersionDetailPage />} />
           <Route path="/tenants" element={<TenantsPage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/members" element={<MembersPage />} />

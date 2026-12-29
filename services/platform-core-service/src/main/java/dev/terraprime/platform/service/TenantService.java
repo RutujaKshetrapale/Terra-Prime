@@ -7,12 +7,14 @@ import dev.terraprime.platform.domain.TenantMemberRecord;
 import dev.terraprime.platform.domain.TenantRecord;
 import dev.terraprime.platform.domain.TenantStatus;
 import dev.terraprime.platform.repository.AuditLogRepository;
+import dev.terraprime.platform.repository.TeamRepository;
 import dev.terraprime.platform.repository.TenantMemberRepository;
 import dev.terraprime.platform.repository.TenantRepository;
 import dev.terraprime.platform.security.OpaAuthorizationService;
 import dev.terraprime.platform.web.dto.AddMemberRequest;
 import dev.terraprime.platform.web.dto.CreateTenantRequest;
 import dev.terraprime.platform.web.dto.PagedResponse;
+import dev.terraprime.platform.web.dto.TenantAccessContextResponse;
 import dev.terraprime.platform.web.dto.UpdateTenantRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +31,7 @@ public class TenantService {
     private final TenantJdbcExecutor tenantJdbcExecutor;
     private final TenantRepository tenantRepository;
     private final TenantMemberRepository memberRepository;
+    private final TeamRepository teamRepository;
     private final AuditLogRepository auditLogRepository;
     private final OpaAuthorizationService opaAuthorizationService;
 
@@ -36,11 +39,13 @@ public class TenantService {
             TenantJdbcExecutor tenantJdbcExecutor,
             TenantRepository tenantRepository,
             TenantMemberRepository memberRepository,
+            TeamRepository teamRepository,
             AuditLogRepository auditLogRepository,
             OpaAuthorizationService opaAuthorizationService) {
         this.tenantJdbcExecutor = tenantJdbcExecutor;
         this.tenantRepository = tenantRepository;
         this.memberRepository = memberRepository;
+        this.teamRepository = teamRepository;
         this.auditLogRepository = auditLogRepository;
         this.opaAuthorizationService = opaAuthorizationService;
     }
@@ -254,6 +259,20 @@ public class TenantService {
                 .orElseThrow(() -> new AccessDeniedException("Actor is not an active member of this tenant"));
         opaAuthorizationService.authorizeTenantAction(actor, tenant, membership, action, resourceAttributes, correlationId);
         return new TenantContextBundle(tenant, membership);
+    }
+
+    public TenantAccessContextResponse getAccessContext(ActorPrincipal actor, UUID tenantId, String correlationId) {
+        return tenantJdbcExecutor.executeInTenant(tenantId, actor.userId(), () -> {
+            TenantContextBundle bundle = loadAndAuthorize(actor, tenantId, "tenant:read", Map.of(), correlationId);
+            List<UUID> teamIds = teamRepository.findUserTeamIds(tenantId, actor.userId());
+            return new TenantAccessContextResponse(
+                    bundle.tenant().id(),
+                    bundle.tenant().slug(),
+                    bundle.tenant().status().name(),
+                    actor.userId(),
+                    bundle.membership().role().name(),
+                    teamIds != null ? teamIds : List.of());
+        });
     }
 
     public record TenantContextBundle(TenantRecord tenant, TenantMemberRecord membership) {

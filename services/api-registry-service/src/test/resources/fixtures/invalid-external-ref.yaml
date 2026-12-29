@@ -1,0 +1,14 @@
+openapi: 3.1.0
+info:
+  title: Unsafe External Ref API
+  version: 1.0.0
+paths:
+  /unsafe:
+    get:
+      responses:
+        "200":
+          description: Bad external reference
+          content:
+            application/json:
+              schema:
+                $ref: "https://evil.example.invalid/schemas/account.json"

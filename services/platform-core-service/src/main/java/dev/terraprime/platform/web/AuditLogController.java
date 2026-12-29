@@ -6,6 +6,7 @@ import dev.terraprime.platform.domain.AuditLogRecord;
 import dev.terraprime.platform.security.PrincipalExtractor;
 import dev.terraprime.platform.service.AuditLogService;
 import dev.terraprime.platform.web.dto.AuthAuditEventRequest;
+import dev.terraprime.platform.web.dto.DomainAuditEventRequest;
 import dev.terraprime.platform.web.dto.PagedResponse;
 import jakarta.validation.Valid;
 import org.slf4j.MDC;
@@ -58,5 +59,14 @@ public class AuditLogController {
             @Valid @RequestBody AuthAuditEventRequest request) {
         ActorPrincipal actor = principalExtractor.extract(authentication);
         auditLogService.recordAuthEvent(actor, request, MDC.get(CorrelationIdFilter.MDC_CORRELATION_KEY));
+    }
+
+    @PostMapping("/events")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void recordDomainEvent(
+            Authentication authentication,
+            @Valid @RequestBody DomainAuditEventRequest request) {
+        ActorPrincipal actor = principalExtractor.extract(authentication);
+        auditLogService.recordDomainEvent(actor, request, MDC.get(CorrelationIdFilter.MDC_CORRELATION_KEY));
     }
 }

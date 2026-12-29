@@ -16,7 +16,7 @@
 
 ## Stage-by-Stage Specification
 
-### Stage 0: Product Requirements & Architecture Blueprint *(Current Stage — Complete)*
+### Stage 0: Product Requirements & Architecture Blueprint *(Complete)*
 - **Tier:** Foundation
 - **Objectives:** Establish unified product vision, bounded microservices, database/event/security/AI/GCP architectures, and risk register prior to code generation.
 - **Deliverables:** 19 architecture documents in `docs/architecture/`.
@@ -24,7 +24,7 @@
 
 ---
 
-### Stage 1: Repository Foundation & Local Development Environment
+### Stage 1: Repository Foundation & Local Development Environment *(Complete)*
 - **Tier:** MVP
 - **Dependencies:** Stage 0 approved.
 - **Objectives:** Scaffold monorepo, shared technical libraries, CI checks, and one-command local Docker Compose stack.
@@ -37,7 +37,7 @@
 
 ---
 
-### Stage 2: Identity, Tenants & Access Control
+### Stage 2: Identity, Tenants & Access Control *(Complete)*
 - **Tier:** MVP
 - **Dependencies:** Stage 1.
 - **Objectives:** Implement multi-tenant authentication, RBAC/ABAC via OPA, PostgreSQL RLS, and audit logging.
@@ -50,7 +50,7 @@
 
 ---
 
-### Stage 3: API Registry
+### Stage 3: API Registry *(Complete)*
 - **Tier:** MVP
 - **Dependencies:** Stage 2.
 - **Objectives:** Deliver centralized API inventory, ownership metadata, lifecycle states, and OpenAPI 3.1 storage.

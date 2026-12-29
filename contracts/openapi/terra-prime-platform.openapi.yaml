@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
-  title: TERRA PRIME Platform Foundation & Identity API
-  version: 0.2.0-stage2
+  title: TERRA PRIME Platform Foundation, Identity & API Registry API
+  version: 0.3.0-stage3
   description: >
-    Stage 2 OpenAPI 3.1 contract covering BFF OIDC/PKCE authentication,
-    multi-tenant lifecycle management, teams, tenant memberships, and immutable audit logs.
+    Stage 2 and Stage 3 OpenAPI 3.1 contract covering BFF OIDC/PKCE authentication,
+    multi-tenant lifecycle management, teams, tenant memberships, immutable audit logs,
+    and centralized API Registry services, APIs, canonical 3.1 versions, and endpoints.
 servers:
   - url: http://localhost:8080
     description: Local API Gateway (BFF)
@@ -163,6 +164,19 @@ paths:
       responses:
         "200":
           description: Team detail
+  /api/v1/tenants/{tenantId}/access-context:
+    get:
+      operationId: getTenantAccessContext
+      summary: Resolve verified tenant lifecycle status, tenant role, and team memberships for caller JWT
+      tags: [Tenants]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Verified tenant access context
   /api/v1/audit-logs:
     get:
       operationId: listAuditLogs
@@ -171,6 +185,208 @@ paths:
       responses:
         "200":
           description: Paged audit log list
+  /api/v1/audit-logs/events:
+    post:
+      operationId: recordDomainAuditEvent
+      summary: Append a domain audit record scoped to verified caller JWT and tenant membership
+      tags: [Audit]
+      responses:
+        "202":
+          description: Audit event recorded
+  /api/v1/registry/overview:
+    get:
+      operationId: getRegistryOverview
+      summary: Retrieve tenant-scoped API Registry inventory counts, lifecycle distribution, and recent activity
+      tags: [Registry]
+      responses:
+        "200":
+          description: Registry overview summary
+  /api/v1/services:
+    post:
+      operationId: createService
+      summary: Register a logical microservice in the active tenant
+      tags: [Services]
+      responses:
+        "201":
+          description: Service registered
+        "409":
+          description: Duplicate slug conflict
+    get:
+      operationId: listServices
+      summary: List paginated, filtered services in the active tenant
+      tags: [Services]
+      responses:
+        "200":
+          description: Paged services
+  /api/v1/services/{serviceId}:
+    get:
+      operationId: getService
+      summary: Retrieve service details (tenant-isolated, Redis-cached)
+      tags: [Services]
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Service record
+    patch:
+      operationId: updateService
+      summary: Update service metadata or transition lifecycle with optimistic locking
+      tags: [Services]
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Service updated
+    delete:
+      operationId: deleteService
+      summary: Delete a service with zero registered APIs (ORG_ADMIN only)
+      tags: [Services]
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Service deleted
+  /api/v1/apis:
+    post:
+      operationId: createApi
+      summary: Register an API associated with an existing service in the same tenant
+      tags: [APIs]
+      responses:
+        "201":
+          description: API registered
+    get:
+      operationId: listApis
+      summary: Search, filter, and paginate APIs within the active tenant
+      tags: [APIs]
+      responses:
+        "200":
+          description: Paged APIs
+  /api/v1/apis/{apiId}:
+    get:
+      operationId: getApi
+      summary: Get API metadata and latest version reference
+      tags: [APIs]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: API record
+    patch:
+      operationId: updateApi
+      summary: Update API metadata or transition API lifecycle (DRAFT -> ACTIVE -> DEPRECATED -> SUNSET -> RETIRED)
+      tags: [APIs]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: API updated
+    delete:
+      operationId: deleteApi
+      summary: Delete an API only when no immutable specification versions exist (ORG_ADMIN only)
+      tags: [APIs]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: API deleted
+  /api/v1/apis/{apiId}/versions:
+    post:
+      operationId: createApiVersion
+      summary: Upload OpenAPI 3.0.x or 3.1.x (JSON or YAML), normalize to Canonical 3.1 IR, hash, extract endpoints, and persist immutably
+      tags: [Versions]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Immutable API version created
+        "400":
+          description: Malformed spec, unsupported version, or external $ref rejected
+        "409":
+          description: Duplicate version label conflict
+    get:
+      operationId: listApiVersions
+      summary: List immutable API version history
+      tags: [Versions]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paged versions
+  /api/v1/apis/{apiId}/versions/{versionId}:
+    get:
+      operationId: getApiVersion
+      summary: Retrieve metadata for an immutable API version
+      tags: [Versions]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: versionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: API version record
+  /api/v1/apis/{apiId}/versions/{versionId}/specification:
+    get:
+      operationId: getApiSpecification
+      summary: Retrieve Canonical OpenAPI 3.1 JSON (and optional original source specification)
+      tags: [Versions]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: versionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Canonical and source specifications
+  /api/v1/apis/{apiId}/versions/{versionId}/endpoints:
+    get:
+      operationId: listVersionEndpoints
+      summary: Browse and filter extracted OpenAPI operations for a specific API version
+      tags: [Endpoints]
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: versionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paged endpoint operations
 components:
   schemas:
     ProblemDetail:

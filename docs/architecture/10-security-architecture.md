@@ -86,3 +86,7 @@ Coarse role checks are insufficient when an enterprise has confidential reposito
   - Redis-backed per-tenant/per-IP rate limits at `api-gateway` (`429 Too Many Requests` with `Retry-After`).
 - **Audit Trails:** Immutable `platform.audit_logs` records all auth failures, permission denials, approval actions, and AI tool calls with `correlation_id`, protected by least-privilege `INSERT`/`SELECT`-only DB grants and a PostgreSQL `BEFORE UPDATE OR DELETE` immutability trigger.
 - **Untrusted Header Prevention:** `api-gateway` strips `X-Actor-Id`, `X-Actor-Roles`, and `X-Internal-Trust`; downstream services ignore unverified `X-Tenant-Id` headers unless verified against active PostgreSQL tenant membership (`platform.tenant_members`), RLS, and OPA policy evaluation.
+- **OpenAPI Ingestion Hardening (Stage 3):**
+  - Max spec byte limit (`app.registry.max-spec-bytes`, default `2 MiB`) and SnakeYAML alias expansion limit (`maxAliasesForCollections = 50`).
+  - Zero-egress `$ref` validator rejects all `http://`, `https://`, `file://`, and relative external `$ref` pointers before parsing, preventing SSRF and arbitrary network fetches.
+  - Least-privilege `terra_registry_app` (`NOSUPERUSER NOBYPASSRLS`) with `FORCE ROW LEVEL SECURITY` across `registry.*` tables and immutable `BEFORE UPDATE OR DELETE` trigger on `registry.api_versions`.

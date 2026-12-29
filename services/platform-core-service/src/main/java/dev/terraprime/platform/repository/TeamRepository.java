@@ -66,6 +66,17 @@ public class TeamRepository {
         return count != null && count > 0;
     }
 
+    public List<UUID> findUserTeamIds(UUID tenantId, String userId) {
+        return jdbcTemplate.query("""
+                SELECT DISTINCT id FROM (
+                    SELECT id FROM platform.teams WHERE tenant_id = ? AND owner_user_id = ?
+                    UNION
+                    SELECT team_id AS id FROM platform.team_members WHERE tenant_id = ? AND user_id = ?
+                ) t
+                """, (rs, rowNum) -> UUID.fromString(rs.getString("id")),
+                tenantId, userId, tenantId, userId);
+    }
+
     private TeamRecord mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new TeamRecord(
                 UUID.fromString(rs.getString("id")),

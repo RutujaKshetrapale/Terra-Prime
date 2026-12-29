@@ -1,0 +1,54 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+info:
+  title: Ledger Settlement API
+  version: 2.1.0
+  summary: Double-entry ledger reconciliation API
+tags:
+  - name: Ledger
+paths:
+  /v2/ledger/entries:
+    get:
+      operationId: listLedgerEntries
+      summary: Query settlement ledger entries
+      tags: [Ledger]
+      responses:
+        "200":
+          description: Paged entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerEntryPage"
+    post:
+      operationId: postLedgerEntry
+      summary: Append immutable settlement entry
+      tags: [Ledger]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerEntry"
+      responses:
+        "201":
+          description: Created
+components:
+  schemas:
+    LedgerEntry:
+      type: object
+      required: [entryId, amountCents]
+      properties:
+        entryId:
+          type: string
+        correlationMemo:
+          type: ["string", "null"]
+        amountCents:
+          type: integer
+          exclusiveMinimum: 0
+    LedgerEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEntry"

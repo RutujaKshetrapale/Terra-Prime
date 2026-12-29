@@ -119,3 +119,79 @@ allow if {
 	input.actor.tenant_role == "ORG_ADMIN"
 	input.action == "member:remove"
 }
+
+# ==============================================================================
+# Stage 3: API Registry RBAC + ABAC Rules
+# ==============================================================================
+
+# Internal/domain audit event ingestion authenticated by tenant membership
+allow if {
+	active_member
+	input.action == "audit:write"
+}
+
+# Read-only Registry access for all active tenant members (VIEWER, ENGINEER, ORG_ADMIN) when tenant is ACTIVE
+allow if {
+	active_member
+	tenant_active
+	input.action in {
+		"registry:service:read",
+		"registry:api:read",
+		"registry:version:read",
+		"registry:endpoint:read",
+	}
+}
+
+# Service & API registration + version uploads: ORG_ADMIN or ENGINEER in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role in {"ORG_ADMIN", "ENGINEER"}
+	input.action in {
+		"registry:service:create",
+		"registry:api:create",
+		"registry:version:create",
+	}
+}
+
+# Updates and lifecycle changes: ORG_ADMIN has full control in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action in {
+		"registry:service:update",
+		"registry:service:delete",
+		"registry:api:update",
+		"registry:api:delete",
+		"registry:api:lifecycle",
+	}
+}
+
+# ABAC ownership: ENGINEER may update owned services/APIs or transition non-RETIRED lifecycle states
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ENGINEER"
+	input.action in {"registry:service:update", "registry:api:update"}
+	engineer_owns_resource
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ENGINEER"
+	input.action == "registry:api:lifecycle"
+	engineer_owns_resource
+	input.resource.target_status != "RETIRED"
+}
+
+engineer_owns_resource if {
+	input.resource.owner_user_id != ""
+	input.resource.owner_user_id == input.actor.user_id
+}
+
+engineer_owns_resource if {
+	input.resource.owner_team_id != ""
+	input.resource.owner_team_id in input.actor.team_ids
+}

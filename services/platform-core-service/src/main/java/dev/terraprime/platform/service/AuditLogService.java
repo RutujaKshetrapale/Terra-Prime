@@ -7,6 +7,7 @@ import dev.terraprime.platform.domain.TenantRecord;
 import dev.terraprime.platform.repository.AuditLogRepository;
 import dev.terraprime.platform.repository.TenantRepository;
 import dev.terraprime.platform.web.dto.AuthAuditEventRequest;
+import dev.terraprime.platform.web.dto.DomainAuditEventRequest;
 import dev.terraprime.platform.web.dto.PagedResponse;
 import org.springframework.stereotype.Service;
 
@@ -70,6 +71,23 @@ public class AuditLogService {
                     request.outcome(),
                     correlationId,
                     request.metadata() != null ? request.metadata() : Map.of("email", actor.email()));
+            return null;
+        });
+    }
+
+    public void recordDomainEvent(ActorPrincipal actor, DomainAuditEventRequest request, String correlationId) {
+        tenantJdbcExecutor.executeInTenant(request.tenantId(), actor.userId(), () -> {
+            tenantService.loadAndAuthorize(actor, request.tenantId(), "audit:write", Map.of(), correlationId);
+            auditLogRepository.append(
+                    request.tenantId(),
+                    actor.userId(),
+                    "HUMAN",
+                    request.action(),
+                    request.resourceType(),
+                    request.resourceId(),
+                    request.outcome(),
+                    correlationId != null && !correlationId.isBlank() ? correlationId : "system",
+                    request.metadata() != null ? request.metadata() : Map.of());
             return null;
         });
     }

@@ -2,6 +2,7 @@ package dev.terraprime.common.security;
 
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,6 +12,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Converts Keycloak JWT claims (realm_access.roles and top-level roles)
@@ -60,5 +62,24 @@ public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, Abstra
             email = userId;
         }
         return new ActorPrincipal(userId, email, displayName != null ? displayName : userId, extractRoles(jwt));
+    }
+
+    public static ActorPrincipal fromAuthentication(Authentication authentication) {
+        if (authentication instanceof JwtAuthenticationToken jwtAuth) {
+            return toActorPrincipal(jwtAuth.getToken());
+        }
+        Set<String> roles = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .map(a -> a.startsWith("ROLE_") ? a.substring(5) : a)
+                .collect(Collectors.toSet());
+        String name = authentication.getName();
+        return new ActorPrincipal(name, name, name, roles);
+    }
+
+    public static String bearerTokenValue(Authentication authentication) {
+        if (authentication instanceof JwtAuthenticationToken jwtAuth) {
+            return jwtAuth.getToken().getTokenValue();
+        }
+        return null;
     }
 }

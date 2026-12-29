@@ -34,7 +34,21 @@
   - `POST /api/v1/tenants/{tenantId}/suspend`, `POST /api/v1/tenants/{tenantId}/activate`
   - `POST /api/v1/tenants/{tenantId}/members`, `GET /api/v1/tenants/{tenantId}/members`, `DELETE /api/v1/tenants/{tenantId}/members/{userId}`
   - `POST /api/v1/teams`, `GET /api/v1/teams`, `GET /api/v1/teams/{teamId}`
-  - `GET /api/v1/audit-logs`, `POST /api/v1/audit-logs/auth-events`
+  - `GET /api/v1/tenants/{tenantId}/access-context` (verified membership, tenant role, lifecycle status, team IDs)
+  - `GET /api/v1/audit-logs`, `POST /api/v1/audit-logs/auth-events`, `POST /api/v1/audit-logs/events`
+
+### 1.2 Stage 3 Implemented API Registry Endpoints (`api-registry-service`)
+- **Registry Overview & Status:**
+  - `GET /api/v1/registry/status`, `GET /api/v1/registry/overview`
+- **Services & APIs:**
+  - `POST/GET /api/v1/services`, `GET/PATCH/DELETE /api/v1/services/{serviceId}`
+  - `POST/GET /api/v1/apis`, `GET/PATCH/DELETE /api/v1/apis/{apiId}`
+- **Immutable OpenAPI 3.0 / 3.1 Versions & Endpoints:**
+  - `POST/GET /api/v1/apis/{apiId}/versions` (supports `application/json` & `multipart/form-data`)
+  - `GET /api/v1/apis/{apiId}/versions/{versionId}`
+  - `GET /api/v1/apis/{apiId}/versions/{versionId}/specification`
+  - `GET /api/v1/apis/{apiId}/versions/{versionId}/endpoints`
+- **Transactional Outbox Events Emitted:** `ServiceRegistered`, `ServiceUpdated`, `ApiRegistered`, `ApiUpdated`, `ApiVersionCreated`, `ApiLifecycleChanged`.
 
 ---
 

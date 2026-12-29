@@ -5,17 +5,40 @@ spring:
   application:
     name: api-registry-service
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}
-    username: ${POSTGRES_USER:terra_prime_dev}
-    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}?options=-c%20TimeZone%3DUTC
+    username: ${POSTGRES_APP_USER:terra_prime_dev}
+    password: ${POSTGRES_APP_PASSWORD:local-dev-postgres-password-change-me}
     hikari:
       maximum-pool-size: 10
-      connection-init-sql: "RESET app.current_tenant_id"
+      connection-init-sql: "RESET app.current_tenant_id; RESET app.current_user_id"
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   flyway:
     enabled: true
     schemas: registry,compatibility
     default-schema: registry
     baseline-on-migrate: true
+    user: ${POSTGRES_USER:terra_prime_dev}
+    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/certs
+
+app:
+  opa:
+    base-url: ${OPA_URL:http://localhost:8181}
+    policy-path: /v1/data/terraprime/authz/allow
+  platform-core:
+    base-url: ${PLATFORM_CORE_URL:http://localhost:8081}
+  registry:
+    max-spec-bytes: ${REGISTRY_MAX_SPEC_BYTES:2097152}
+    cache:
+      enabled: ${REGISTRY_CACHE_ENABLED:true}
+      ttl-seconds: ${REGISTRY_CACHE_TTL_SECONDS:300}
 
 springdoc:
   api-docs:

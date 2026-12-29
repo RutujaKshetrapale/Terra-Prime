@@ -9,6 +9,7 @@ import dev.terraprime.platform.service.TenantService;
 import dev.terraprime.platform.web.dto.AddMemberRequest;
 import dev.terraprime.platform.web.dto.CreateTenantRequest;
 import dev.terraprime.platform.web.dto.PagedResponse;
+import dev.terraprime.platform.web.dto.TenantAccessContextResponse;
 import dev.terraprime.platform.web.dto.UpdateTenantRequest;
 import jakarta.validation.Valid;
 import org.slf4j.MDC;
@@ -64,6 +65,14 @@ public class TenantController {
             @PathVariable UUID tenantId) {
         ActorPrincipal actor = principalExtractor.extract(authentication);
         return tenantService.getTenant(actor, tenantId, MDC.get(CorrelationIdFilter.MDC_CORRELATION_KEY));
+    }
+
+    @GetMapping("/{tenantId}/access-context")
+    public TenantAccessContextResponse getAccessContext(
+            Authentication authentication,
+            @PathVariable UUID tenantId) {
+        ActorPrincipal actor = principalExtractor.extract(authentication);
+        return tenantService.getAccessContext(actor, tenantId, MDC.get(CorrelationIdFilter.MDC_CORRELATION_KEY));
     }
 
     @PatchMapping("/{tenantId}")

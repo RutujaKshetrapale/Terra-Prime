@@ -83,3 +83,59 @@ test_denies_viewer_audit_read if {
 		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
 	}
 }
+
+test_allows_viewer_registry_reads if {
+	authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "registry:api:read",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_denies_viewer_registry_service_create if {
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "registry:service:create",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_allows_engineer_update_owned_api_by_team_abac if {
+	authz.allow with input as {
+		"actor": {
+			"user_id": "u-2",
+			"global_roles": ["ENGINEER"],
+			"tenant_role": "ENGINEER",
+			"team_ids": ["team-payments"],
+		},
+		"action": "registry:api:update",
+		"resource": {"tenant_id": "tenant-a", "owner_user_id": "u-99", "owner_team_id": "team-payments"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_denies_engineer_retire_or_delete_api if {
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "registry:api:lifecycle",
+		"resource": {"tenant_id": "tenant-a", "owner_user_id": "u-2", "target_status": "RETIRED"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "registry:api:delete",
+		"resource": {"tenant_id": "tenant-a", "owner_user_id": "u-2"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_denies_registry_mutations_when_tenant_suspended if {
+	not authz.allow with input as {
+		"actor": {"user_id": "u-1", "global_roles": ["ORG_ADMIN"], "tenant_role": "ORG_ADMIN"},
+		"action": "registry:version:create",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "SUSPENDED"},
+	}
+}

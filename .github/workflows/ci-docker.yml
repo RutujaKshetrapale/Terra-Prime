@@ -28,7 +28,8 @@ jobs:
         run: docker build -t terra-prime/ai-orchestrator:ci ai/ai-orchestrator-service
       - name: Build Frontend Web image
         run: docker build -t terra-prime/web:ci apps/web
-      - name: Build API Gateway & Platform Core images
+      - name: Build API Gateway, Platform Core & API Registry images
         run: |
           docker build -t terra-prime/api-gateway:ci -f services/api-gateway/Dockerfile .
           docker build -t terra-prime/platform-core:ci -f services/platform-core-service/Dockerfile .
+          docker build -t terra-prime/api-registry:ci -f services/api-registry-service/Dockerfile .

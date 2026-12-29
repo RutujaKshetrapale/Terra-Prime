@@ -54,7 +54,7 @@ spring:
         - id: api-registry
           uri: ${API_REGISTRY_URL:http://localhost:8082}
           predicates:
-            - Path=/api/v1/registry/**
+            - Path=/api/v1/registry/**,/api/v1/services/**,/api/v1/apis/**
         - id: code-intelligence
           uri: ${CODE_INTELLIGENCE_URL:http://localhost:8083}
           predicates:
