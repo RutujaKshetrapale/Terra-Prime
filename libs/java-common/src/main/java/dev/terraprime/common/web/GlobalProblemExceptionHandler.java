@@ -9,6 +9,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -36,10 +37,34 @@ public class GlobalProblemExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ProblemDetail handleBadRequest(IllegalArgumentException ex, HttpServletRequest request) {
+        return baseProblem(HttpStatus.BAD_REQUEST, "invalid-request",
+                "Invalid Request", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ProblemDetail handleConflict(IllegalStateException ex, HttpServletRequest request) {
+        return baseProblem(HttpStatus.CONFLICT, "conflict",
+                "Operation Conflict", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        HttpStatus resolved = status != null ? status : HttpStatus.BAD_REQUEST;
+        return baseProblem(resolved, resolved.name().toLowerCase().replace('_', '-'),
+                resolved.getReasonPhrase(),
+                ex.getReason() != null ? ex.getReason() : resolved.getReasonPhrase(),
+                request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
         return baseProblem(HttpStatus.FORBIDDEN, "forbidden",
-                "Access Denied", "You do not have permission to perform this action.", request);
+                "Access Denied",
+                ex.getMessage() != null ? ex.getMessage() : "You do not have permission to perform this action.",
+                request);
     }
 
     @ExceptionHandler(Exception.class)

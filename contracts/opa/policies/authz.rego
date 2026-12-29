@@ -2,18 +2,120 @@ package terraprime.authz
 
 import rego.v1
 
-# Stage 1 baseline: fail-closed default deny with mandatory tenant isolation check.
+# Fail-closed default deny for all RBAC + ABAC decisions
 default allow := false
 
+valid_actor if {
+	input.actor.user_id != ""
+}
+
+same_tenant if {
+	valid_actor
+	input.tenant.id != ""
+	input.resource.tenant_id != ""
+	input.tenant.id == input.resource.tenant_id
+}
+
+active_member if {
+	same_tenant
+	input.actor.tenant_role in {"ORG_ADMIN", "ENGINEER", "VIEWER"}
+}
+
+tenant_active if {
+	input.tenant.status == "ACTIVE"
+}
+
+# Platform-level actions (creating a tenant or listing own tenants)
 allow if {
-	input.actor.tenant_id != ""
-	input.actor.tenant_id == input.resource.tenant_id
-	"ORG_ADMIN" in input.actor.roles
+	valid_actor
+	input.action == "tenant:create"
+	"ORG_ADMIN" in input.actor.global_roles
 }
 
 allow if {
-	input.actor.tenant_id != ""
-	input.actor.tenant_id == input.resource.tenant_id
-	input.action == "system:read"
-	"VIEWER" in input.actor.roles
+	valid_actor
+	input.action == "tenant:list_own"
+}
+
+# Tenant lifecycle & metadata reads (allowed across PROVISIONING, ACTIVE, SUSPENDED, DEACTIVATED for active members)
+allow if {
+	active_member
+	input.action == "tenant:read"
+}
+
+# Only ORG_ADMIN of the tenant can activate a PROVISIONING or SUSPENDED tenant
+allow if {
+	active_member
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action == "tenant:activate"
+	input.tenant.status in {"PROVISIONING", "SUSPENDED"}
+}
+
+# Only ORG_ADMIN of an ACTIVE tenant can suspend it or update tenant config
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action in {"tenant:suspend", "tenant:update"}
+}
+
+# Audit logs: ORG_ADMIN can read audit logs even when tenant is SUSPENDED or DEACTIVATED
+allow if {
+	active_member
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action == "audit:read"
+}
+
+# Team reads: allowed for all active members when tenant is ACTIVE
+allow if {
+	active_member
+	tenant_active
+	input.action == "team:read"
+}
+
+# Team creation: ORG_ADMIN or ENGINEER in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role in {"ORG_ADMIN", "ENGINEER"}
+	input.action == "team:create"
+}
+
+# Team update: ORG_ADMIN or the owning ENGINEER (ABAC resource ownership)
+allow if {
+	active_member
+	tenant_active
+	input.action == "team:update"
+	input.actor.tenant_role == "ORG_ADMIN"
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "team:update"
+	input.actor.tenant_role == "ENGINEER"
+	input.resource.owner_user_id == input.actor.user_id
+}
+
+# Membership reads: allowed for all active members when tenant is ACTIVE
+allow if {
+	active_member
+	tenant_active
+	input.action == "member:list"
+}
+
+# Membership mutations (add / remove): strictly ORG_ADMIN in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action == "member:add"
+	input.resource.target_role in {"ORG_ADMIN", "ENGINEER", "VIEWER"}
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action == "member:remove"
 }

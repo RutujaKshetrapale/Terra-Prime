@@ -1,4 +1,4 @@
-name: CI — Java Build & Test
+name: CI — Java Build, Security & Pact Tests
 
 on:
   push:
@@ -7,12 +7,14 @@ on:
       - "pom.xml"
       - "libs/java-common/**"
       - "services/**"
+      - "contracts/opa/**"
       - ".github/workflows/ci-java.yml"
   pull_request:
     paths:
       - "pom.xml"
       - "libs/java-common/**"
       - "services/**"
+      - "contracts/opa/**"
       - ".github/workflows/ci-java.yml"
 
 jobs:
@@ -25,5 +27,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build and run JUnit 5 tests
-        run: mvn -B test
+      - name: Build and run JUnit 5, REST Assured, Pact, and Testcontainers RLS tests
+        run: |
+          mvn -B -pl services/api-gateway -am test
+          mvn -B test

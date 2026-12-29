@@ -86,7 +86,7 @@ services:
     volumes:
       - ../../contracts/opa/policies:/policies:ro
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8181/health"]
+      test: ["CMD", "/opa", "version"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -131,10 +131,19 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-terra_prime}
       POSTGRES_USER: ${POSTGRES_USER:-terra_prime_dev}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-postgres-password-change-me}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-terra_platform_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-local-dev-platform-app-password-change-me}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-terra-prime-local}
+      OPA_URL: http://opa:8181
     ports:
       - "${PLATFORM_CORE_PORT:-8081}:8081"
     depends_on:
       postgres:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
@@ -148,8 +157,25 @@ services:
       SPRING_PROFILES_ACTIVE: local
       PLATFORM_CORE_URL: http://platform-core-service:8081
       AI_ORCHESTRATOR_URL: http://ai-orchestrator-service:8000
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KEYCLOAK_PUBLIC_URL: http://localhost:${KEYCLOAK_PORT:-8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-terra-prime-local}
+      KEYCLOAK_BFF_CLIENT_ID: ${KEYCLOAK_BFF_CLIENT_ID:-terra-prime-bff}
+      KEYCLOAK_BFF_CLIENT_SECRET: ${KEYCLOAK_BFF_CLIENT_SECRET:-local-dev-bff-client-secret-placeholder}
+      KEYCLOAK_LOGOUT_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/${KEYCLOAK_REALM:-terra-prime-local}/protocol/openid-connect/logout
+      FRONTEND_URL: http://localhost:${WEB_PORT:-5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - "${API_GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      platform-core-service:
+        condition: service_started
     security_opt:
       - no-new-privileges:true
 

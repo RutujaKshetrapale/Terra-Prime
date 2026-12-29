@@ -2,6 +2,8 @@
   "realm": "terra-prime-local",
   "enabled": true,
   "sslRequired": "none",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 1800,
   "clients": [
     {
       "clientId": "terra-prime-bff",
@@ -12,28 +14,63 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:8080/login/oauth2/code/keycloak",
-        "http://localhost:5173/*"
+        "http://localhost:5173/login/oauth2/code/keycloak"
       ],
       "webOrigins": [
         "http://localhost:5173",
         "http://localhost:8080"
       ],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
-      }
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:8080/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm-roles-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
     }
   ],
   "roles": {
     "realm": [
-      { "name": "ORG_ADMIN" },
-      { "name": "ENGINEER" },
-      { "name": "VIEWER" }
+      { "name": "ORG_ADMIN", "description": "Tenant organization administrator" },
+      { "name": "ENGINEER", "description": "Platform software engineer" },
+      { "name": "VIEWER", "description": "Read-only observer" }
     ]
   },
   "users": [
     {
+      "username": "org-admin",
+      "email": "admin@acme.local",
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-dev-admin-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["ORG_ADMIN", "ENGINEER", "VIEWER"]
+    },
+    {
       "username": "dev-engineer",
       "email": "dev@terraprime.local",
+      "firstName": "Devon",
+      "lastName": "Engineer",
       "enabled": true,
       "emailVerified": true,
       "credentials": [
@@ -44,6 +81,38 @@
         }
       ],
       "realmRoles": ["ENGINEER", "VIEWER"]
+    },
+    {
+      "username": "viewer-user",
+      "email": "viewer@acme.local",
+      "firstName": "Vera",
+      "lastName": "Viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-dev-viewer-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["VIEWER"]
+    },
+    {
+      "username": "globex-admin",
+      "email": "bob@globex.local",
+      "firstName": "Bob",
+      "lastName": "Globex",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-dev-globex-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["ORG_ADMIN"]
     }
   ]
 }

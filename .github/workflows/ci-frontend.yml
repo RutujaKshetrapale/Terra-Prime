@@ -1,4 +1,4 @@
-name: CI — Frontend Lint, Typecheck & Test
+name: CI — Frontend Lint, Typecheck, Vitest & Playwright E2E
 
 on:
   push:
@@ -34,3 +34,7 @@ jobs:
         run: npm test
       - name: Vite production build
         run: npm run build
+      - name: Install Playwright Chromium & run E2E tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e

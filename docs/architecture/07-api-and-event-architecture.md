@@ -24,6 +24,18 @@
 - **Pagination:** Cursor-based pagination (`?cursor=...&limit=50`) for large lists (`audit-logs`, `endpoints`, `scans`); offset/page optional for small admin tables.
 - **Idempotency:** Mutating endpoints (`POST /api/v1/apis/{id}/versions`, `POST /api/v1/approvals/{id}/decision`) accept `Idempotency-Key` header.
 
+### 1.1 Stage 2 Implemented Identity, Tenant, Team & Audit Endpoints
+- **BFF Auth (`api-gateway`):**
+  - `GET /oauth2/authorization/keycloak` (OIDC Authorization Code + PKCE S256 redirect)
+  - `GET /api/v1/auth/me` (returns verified user profile; never exposes raw OAuth tokens)
+  - `POST /api/v1/auth/logout` (CSRF-protected; invalidates Redis session, clears `SESSION` cookie, records `AUTH_LOGOUT` audit event)
+- **Tenant, Team, Membership & Audit (`platform-core-service`):**
+  - `POST /api/v1/tenants`, `GET /api/v1/tenants`, `GET /api/v1/tenants/{tenantId}`, `PATCH /api/v1/tenants/{tenantId}`
+  - `POST /api/v1/tenants/{tenantId}/suspend`, `POST /api/v1/tenants/{tenantId}/activate`
+  - `POST /api/v1/tenants/{tenantId}/members`, `GET /api/v1/tenants/{tenantId}/members`, `DELETE /api/v1/tenants/{tenantId}/members/{userId}`
+  - `POST /api/v1/teams`, `GET /api/v1/teams`, `GET /api/v1/teams/{teamId}`
+  - `GET /api/v1/audit-logs`, `POST /api/v1/audit-logs/auth-events`
+
 ---
 
 ## 2. Event-Driven Architecture (Google Cloud Pub/Sub)

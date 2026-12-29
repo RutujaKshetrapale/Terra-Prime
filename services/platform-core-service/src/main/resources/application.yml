@@ -5,17 +5,29 @@ spring:
   application:
     name: platform-core-service
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}
-    username: ${POSTGRES_USER:terra_prime_dev}
-    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}?options=-c%20TimeZone%3DUTC
+    username: ${POSTGRES_APP_USER:terra_prime_dev}
+    password: ${POSTGRES_APP_PASSWORD:local-dev-postgres-password-change-me}
     hikari:
       maximum-pool-size: 10
-      connection-init-sql: "RESET app.current_tenant_id"
+      connection-init-sql: "RESET app.current_tenant_id; RESET app.current_user_id"
   flyway:
     enabled: true
     schemas: platform
     default-schema: platform
     baseline-on-migrate: true
+    user: ${POSTGRES_USER:terra_prime_dev}
+    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/certs
+
+app:
+  opa:
+    base-url: ${OPA_URL:http://localhost:8181}
+    policy-path: /v1/data/terraprime/authz/allow
 
 springdoc:
   api-docs:

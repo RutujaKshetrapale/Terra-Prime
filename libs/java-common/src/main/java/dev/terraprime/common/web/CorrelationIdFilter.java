@@ -1,6 +1,5 @@
 package dev.terraprime.common.web;
 
-import dev.terraprime.common.tenant.TenantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,8 +13,9 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * Propagates correlation ID and trusted gateway tenant header into SLF4J MDC
- * and guarantees cleanup on thread exit.
+ * Propagates correlation ID into SLF4J MDC and guarantees cleanup on thread exit.
+ * Untrusted HTTP tenant headers are NEVER promoted into security/TenantContext here;
+ * services must validate tenant access against verified JWT identity and OPA.
  */
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CorrelationIdFilter extends OncePerRequestFilter {
@@ -34,15 +34,11 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         if (correlationId == null || correlationId.isBlank()) {
             correlationId = UUID.randomUUID().toString();
         }
-        String tenantId = request.getHeader(TENANT_HEADER);
 
         MDC.put(MDC_CORRELATION_KEY, correlationId);
-        if (tenantId != null && !tenantId.isBlank()) {
-            MDC.put(MDC_TENANT_KEY, tenantId.trim());
-        }
         response.setHeader(CORRELATION_HEADER, correlationId);
 
-        try (TenantContext.Scope ignored = TenantContext.openScope(tenantId)) {
+        try {
             filterChain.doFilter(request, response);
         } finally {
             MDC.remove(MDC_CORRELATION_KEY);

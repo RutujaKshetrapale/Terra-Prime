@@ -1,71 +1,185 @@
 openapi: 3.1.0
 info:
-  title: TERRA PRIME Platform Foundation API
-  version: 0.1.0-stage1
+  title: TERRA PRIME Platform Foundation & Identity API
+  version: 0.2.0-stage2
   description: >
-    Baseline Stage 1 OpenAPI 3.1 specification establishing /api/v1 conventions,
-    RFC 9457 Problem Details error schema, and service health/status endpoints.
+    Stage 2 OpenAPI 3.1 contract covering BFF OIDC/PKCE authentication,
+    multi-tenant lifecycle management, teams, tenant memberships, and immutable audit logs.
 servers:
   - url: http://localhost:8080
-    description: Local API Gateway
+    description: Local API Gateway (BFF)
 paths:
-  /api/v1/system/status:
+  /api/v1/auth/me:
     get:
-      operationId: getSystemStatus
-      summary: Retrieve platform foundation status
-      tags:
-        - System
+      operationId: getCurrentUser
+      summary: Retrieve authenticated BFF user session profile (never exposes OAuth tokens)
+      tags: [Authentication]
       responses:
         "200":
-          description: Service foundation status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SystemStatusResponse"
-        "500":
-          description: Internal error
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
+          description: Authenticated profile
+        "401":
+          description: Unauthenticated
+  /api/v1/auth/logout:
+    post:
+      operationId: logoutSession
+      summary: Invalidate server-side Redis session and clear cookie (CSRF protected)
+      tags: [Authentication]
+      responses:
+        "200":
+          description: Logged out
+  /api/v1/tenants:
+    post:
+      operationId: createTenant
+      summary: Provision a new isolated tenant
+      tags: [Tenants]
+      responses:
+        "201":
+          description: Tenant created
+    get:
+      operationId: listMyTenants
+      summary: List paginated tenants for the authenticated user
+      tags: [Tenants]
+      responses:
+        "200":
+          description: Paged tenant list
+  /api/v1/tenants/{tenantId}:
+    get:
+      operationId: getTenant
+      summary: Get tenant details (OPA + RLS enforced)
+      tags: [Tenants]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Tenant detail
+    patch:
+      operationId: updateTenant
+      summary: Update tenant metadata/configuration
+      tags: [Tenants]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Tenant updated
+  /api/v1/tenants/{tenantId}/suspend:
+    post:
+      operationId: suspendTenant
+      summary: Suspend an ACTIVE tenant
+      tags: [Tenants]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Tenant suspended
+  /api/v1/tenants/{tenantId}/activate:
+    post:
+      operationId: activateTenant
+      summary: Activate a PROVISIONING or SUSPENDED tenant
+      tags: [Tenants]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Tenant activated
+  /api/v1/tenants/{tenantId}/members:
+    post:
+      operationId: addMember
+      summary: Add or update tenant membership and role
+      tags: [Members]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Member saved
+    get:
+      operationId: listMembers
+      summary: List active members of a tenant
+      tags: [Members]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paged member list
+  /api/v1/tenants/{tenantId}/members/{userId}:
+    delete:
+      operationId: removeMember
+      summary: Remove a member from a tenant (blocks removing last ORG_ADMIN)
+      tags: [Members]
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Member removed
+  /api/v1/teams:
+    post:
+      operationId: createTeam
+      summary: Create a team within an ACTIVE tenant
+      tags: [Teams]
+      responses:
+        "201":
+          description: Team created
+    get:
+      operationId: listTeams
+      summary: List paginated teams within an ACTIVE tenant
+      tags: [Teams]
+      responses:
+        "200":
+          description: Paged team list
+  /api/v1/teams/{teamId}:
+    get:
+      operationId: getTeam
+      summary: Get team details within an ACTIVE tenant
+      tags: [Teams]
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Team detail
+  /api/v1/audit-logs:
+    get:
+      operationId: listAuditLogs
+      summary: List immutable audit records for a tenant (ORG_ADMIN only)
+      tags: [Audit]
+      responses:
+        "200":
+          description: Paged audit log list
 components:
   schemas:
-    SystemStatusResponse:
-      type: object
-      required:
-        - service
-        - status
-        - stage
-        - correlationId
-      properties:
-        service:
-          type: string
-          example: platform-core-service
-        status:
-          type: string
-          enum: [UP, DEGRADED, DOWN]
-        stage:
-          type: string
-          example: stage-1-foundation
-        correlationId:
-          type: string
     ProblemDetail:
       type: object
-      required:
-        - type
-        - title
-        - status
+      required: [type, title, status]
       properties:
-        type:
-          type: string
-          format: uri
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        instance:
-          type: string
-        correlationId:
-          type: string
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        correlationId: { type: string }

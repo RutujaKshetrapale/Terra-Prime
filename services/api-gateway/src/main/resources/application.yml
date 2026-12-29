@@ -1,16 +1,56 @@
 server:
   port: ${API_GATEWAY_PORT:8080}
+  reactive:
+    session:
+      cookie:
+        name: SESSION
+        http-only: true
+        secure: ${COOKIE_SECURE:false}
+        same-site: lax
+        path: /
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
 
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  session:
+    store-type: redis
+    timeout: 30m
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: ${KEYCLOAK_BFF_CLIENT_ID:terra-prime-bff}
+            client-secret: ${KEYCLOAK_BFF_CLIENT_SECRET:local-dev-bff-client-secret-placeholder}
+            authorization-grant-type: authorization_code
+            scope: openid,profile,email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+        provider:
+          keycloak:
+            authorization-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/auth
+            token-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/token
+            user-info-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/userinfo
+            jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/certs
+            user-name-attribute: preferred_username
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/certs
   cloud:
     gateway:
+      default-filters:
+        - TokenRelay=
       routes:
         - id: platform-core
           uri: ${PLATFORM_CORE_URL:http://localhost:8081}
           predicates:
-            - Path=/api/v1/platform/**
+            - Path=/api/v1/platform/**,/api/v1/tenants/**,/api/v1/teams/**,/api/v1/audit-logs/**,/api/v1/policies/**
         - id: api-registry
           uri: ${API_REGISTRY_URL:http://localhost:8082}
           predicates:

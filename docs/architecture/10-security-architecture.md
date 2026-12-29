@@ -84,4 +84,5 @@ Coarse role checks are insufficient when an enterprise has confidential reposito
 - **API Input Validation & Rate Limiting:**
   - Strict JSON schema validation + max payload size caps (`10 MB` for OpenAPI uploads, `5 MB` for webhooks).
   - Redis-backed per-tenant/per-IP rate limits at `api-gateway` (`429 Too Many Requests` with `Retry-After`).
-- **Audit Trails:** Immutable `platform.audit_logs` records all auth failures, permission denials, approval actions, and AI tool calls with `correlation_id`.
+- **Audit Trails:** Immutable `platform.audit_logs` records all auth failures, permission denials, approval actions, and AI tool calls with `correlation_id`, protected by least-privilege `INSERT`/`SELECT`-only DB grants and a PostgreSQL `BEFORE UPDATE OR DELETE` immutability trigger.
+- **Untrusted Header Prevention:** `api-gateway` strips `X-Actor-Id`, `X-Actor-Roles`, and `X-Internal-Trust`; downstream services ignore unverified `X-Tenant-Id` headers unless verified against active PostgreSQL tenant membership (`platform.tenant_members`), RLS, and OPA policy evaluation.

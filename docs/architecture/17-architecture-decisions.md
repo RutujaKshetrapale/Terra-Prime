@@ -82,6 +82,16 @@
 - **Context:** BigQuery/Looker Studio ingestion outages or schema lag must never impair core API compatibility or release governance.
 - **Decision:** `analytics-sink` consumes domain events strictly asynchronously from dedicated Pub/Sub subscriptions with isolated DLQs. Core services have zero runtime or compile-time dependency on BigQuery.
 
+### ADR-015: Least-Privilege Non-Superuser DB Role (`terra_platform_app`) + `FORCE ROW LEVEL SECURITY` + Immutable Audit Trigger
+- **Status:** Accepted (Implemented in Stage 2)
+- **Context:** PostgreSQL table owners and superusers bypass RLS by default unless `FORCE ROW LEVEL SECURITY` is enabled and runtime services connect as a non-owner, `NOBYPASSRLS` role.
+- **Decision:** Separate Flyway migration credentials (`terra_prime_dev`) from runtime application credentials (`terra_platform_app`, `NOSUPERUSER NOBYPASSRLS`), enable `FORCE ROW LEVEL SECURITY` on all `platform.*` tables, grant `SELECT, INSERT` only on `platform.audit_logs`, and enforce an immutable `BEFORE UPDATE OR DELETE` PostgreSQL trigger.
+
+### ADR-016: Fail-Closed OPA Policy Evaluation + Transaction-Scoped `set_config(..., true)`
+- **Status:** Accepted (Implemented in Stage 2)
+- **Context:** Connection pools (HikariCP) reuse connections across tenants; OPA unavailability must never fail open.
+- **Decision:** `TenantJdbcExecutor` binds `app.current_tenant_id` and `app.current_user_id` exclusively via transaction-local `set_config(..., true)` inside explicit ACID transactions alongside Hikari `connection-init-sql: "RESET ..."`. `OpaClient` fails closed (`false`) on any network error or malformed payload.
+
 ---
 
 ## 2. Explicit Architectural Assumptions

@@ -11,8 +11,10 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 /**
- * Strips client-supplied internal identity/tenant headers and guarantees
+ * Strips client-supplied internal identity headers and guarantees
  * an X-Correlation-Id header on all gateway requests and responses.
+ * Note: X-Tenant-Id may be passed by the SPA as a requested workspace selector,
+ * and is verified downstream against database membership and OPA.
  */
 @Component
 public class CorrelationAndSanitizationFilter implements GlobalFilter, Ordered {
@@ -28,9 +30,9 @@ public class CorrelationAndSanitizationFilter implements GlobalFilter, Ordered {
 
         ServerHttpRequest sanitized = exchange.getRequest().mutate()
                 .headers(headers -> {
-                    headers.remove("X-Tenant-Id");
                     headers.remove("X-Actor-Id");
                     headers.remove("X-Actor-Roles");
+                    headers.remove("X-Internal-Trust");
                     headers.set(CORRELATION_HEADER, correlationId);
                 })
                 .build();

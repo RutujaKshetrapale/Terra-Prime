@@ -28,6 +28,8 @@ dist/
 dist-ssr/
 *.local
 coverage/
+test-results/
+playwright-report/
 
 # IDE & OS
 .idea/

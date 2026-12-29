@@ -12,6 +12,14 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      "/oauth2": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+      },
+      "/login/oauth2": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+      },
       "/api/v1/ai": {
         target: "http://localhost:8000",
         changeOrigin: true,
@@ -26,6 +34,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     pool: "forks",
+    exclude: ["e2e/**", "node_modules/**", "dist/**"],
     setupFiles: "./src/test/setup.ts",
   },
 });
