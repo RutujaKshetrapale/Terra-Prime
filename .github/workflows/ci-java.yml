@@ -29,5 +29,5 @@ jobs:
           cache: maven
       - name: Build and run JUnit 5, REST Assured, Pact, and Testcontainers RLS tests
         run: |
-          mvn -B -pl services/api-gateway -am test
+          mvn -B -pl services/api-gateway,services/code-intelligence-service -am test
           mvn -B test

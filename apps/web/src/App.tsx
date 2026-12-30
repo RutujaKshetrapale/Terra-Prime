@@ -15,6 +15,12 @@ import { ServiceDetailPage } from "@/features/registry/ServiceDetailPage";
 import { ApisPage } from "@/features/registry/ApisPage";
 import { ApiDetailPage } from "@/features/registry/ApiDetailPage";
 import { ApiVersionDetailPage } from "@/features/registry/ApiVersionDetailPage";
+import { SourceControlOverviewPage } from "@/features/sourceControl/SourceControlOverviewPage";
+import { ConnectGitHubPage } from "@/features/sourceControl/ConnectGitHubPage";
+import { InstallationsPage } from "@/features/sourceControl/InstallationsPage";
+import { RepositoriesPage } from "@/features/sourceControl/RepositoriesPage";
+import { RepositoryDetailPage } from "@/features/sourceControl/RepositoryDetailPage";
+import { ScanJobsPage } from "@/features/sourceControl/ScanJobsPage";
 
 export function AppRoutes() {
   return (
@@ -29,6 +35,13 @@ export function AppRoutes() {
           <Route path="/apis" element={<ApisPage />} />
           <Route path="/apis/:apiId" element={<ApiDetailPage />} />
           <Route path="/apis/:apiId/versions/:versionId" element={<ApiVersionDetailPage />} />
+          <Route path="/source-control" element={<SourceControlOverviewPage />} />
+          <Route path="/source-control/connect" element={<ConnectGitHubPage />} />
+          <Route path="/source-control/github/callback" element={<ConnectGitHubPage />} />
+          <Route path="/source-control/installations" element={<InstallationsPage />} />
+          <Route path="/repositories" element={<RepositoriesPage />} />
+          <Route path="/repositories/:repositoryId" element={<RepositoryDetailPage />} />
+          <Route path="/scans" element={<ScanJobsPage />} />
           <Route path="/tenants" element={<TenantsPage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/members" element={<MembersPage />} />

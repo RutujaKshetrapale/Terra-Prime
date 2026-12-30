@@ -99,6 +99,37 @@ services:
     command: ["gcloud", "beta", "emulators", "pubsub", "start", "--host-port=0.0.0.0:8085"]
     ports:
       - "8085:8085"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8085/v1/projects/${GCP_PROJECT_ID:-terra-prime-local}/topics >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  pubsub-init:
+    image: curlimages/curl:8.11.1
+    container_name: tp-pubsub-init
+    depends_on:
+      pubsub-emulator:
+        condition: service_healthy
+    environment:
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-terra-prime-local}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for topic in tp.codeintel.installation tp.codeintel.repo tp.codeintel.scan-cmd tp.codeintel.scan-cmd.dlq tp.codeintel.scan-evt; do
+          curl -sf -X PUT "http://pubsub-emulator:8085/v1/projects/$${GCP_PROJECT_ID}/topics/$${topic}" >/dev/null || true
+        done
+        curl -sf -X PUT "http://pubsub-emulator:8085/v1/projects/$${GCP_PROJECT_ID}/subscriptions/tp.codeintel.scan-cmd.worker-sub" \
+          -H "Content-Type: application/json" \
+          -d "{\"topic\":\"projects/$${GCP_PROJECT_ID}/topics/tp.codeintel.scan-cmd\",\"ackDeadlineSeconds\":30,\"deadLetterPolicy\":{\"deadLetterTopic\":\"projects/$${GCP_PROJECT_ID}/topics/tp.codeintel.scan-cmd.dlq\",\"maxDeliveryAttempts\":5}}" >/dev/null || true
+        curl -sf -X PUT "http://pubsub-emulator:8085/v1/projects/$${GCP_PROJECT_ID}/subscriptions/tp.codeintel.scan-cmd.dlq-sub" \
+          -H "Content-Type: application/json" \
+          -d "{\"topic\":\"projects/$${GCP_PROJECT_ID}/topics/tp.codeintel.scan-cmd.dlq\"}" >/dev/null || true
+        echo "Pub/Sub topics and subscriptions initialized."
+    restart: "no"
     security_opt:
       - no-new-privileges:true
 
@@ -185,6 +216,51 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  code-intelligence-service:
+    profiles: ["apps"]
+    build:
+      context: ../..
+      dockerfile: services/code-intelligence-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-terra_prime}
+      POSTGRES_USER: ${POSTGRES_USER:-terra_prime_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-postgres-password-change-me}
+      POSTGRES_APP_USER: ${POSTGRES_CODE_INTEL_APP_USER:-terra_code_intel_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_CODE_INTEL_APP_PASSWORD:-local-dev-code-intel-app-password-change-me}
+      PLATFORM_CORE_URL: http://platform-core-service:8081
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-terra-prime-local}
+      OPA_URL: http://opa:8181
+      PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-terra-prime-local}
+      PUBSUB_ENABLED: ${PUBSUB_ENABLED:-true}
+      SAMPLE_CONNECTOR_ENABLED: ${SAMPLE_CONNECTOR_ENABLED:-true}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-000000}
+      GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-terra-prime-local}
+      GITHUB_APP_PRIVATE_KEY_PEM: ${GITHUB_APP_PRIVATE_KEY_PEM:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-local-dev-webhook-secret-placeholder}
+      GITHUB_API_BASE_URL: ${GITHUB_API_BASE_URL:-https://api.github.com}
+      GITHUB_WEB_BASE_URL: ${GITHUB_WEB_BASE_URL:-https://github.com}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-http://localhost:5173/source-control/github/callback}
+    ports:
+      - "${CODE_INTELLIGENCE_PORT:-8083}:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opa:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      pubsub-emulator:
+        condition: service_healthy
+      platform-core-service:
+        condition: service_started
+    security_opt:
+      - no-new-privileges:true
+
   api-gateway:
     profiles: ["apps"]
     build:
@@ -194,6 +270,7 @@ services:
       SPRING_PROFILES_ACTIVE: local
       PLATFORM_CORE_URL: http://platform-core-service:8081
       API_REGISTRY_URL: http://api-registry-service:8082
+      CODE_INTELLIGENCE_URL: http://code-intelligence-service:8083
       AI_ORCHESTRATOR_URL: http://ai-orchestrator-service:8000
       REDIS_HOST: redis
       REDIS_PORT: 6379

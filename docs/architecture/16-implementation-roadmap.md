@@ -63,15 +63,15 @@
 
 ---
 
-### Stage 4: GitHub Integration & Repository Discovery
+### Stage 4: GitHub Integration & Repository Discovery *(Complete)*
 - **Tier:** MVP
 - **Dependencies:** Stage 2, Stage 3.
 - **Objectives:** Connect GitHub repositories via GitHub App, verify webhooks, and manage full/incremental scan jobs.
-- **Features:** GitHub App installation flow, HMAC-SHA256 webhook receiver, `SourceControlConnector` SPI, scan job queue & UI status dashboard, local sample-repo connector for offline testing.
-- **Services Involved:** `code-intelligence-service`, `apps/web`.
-- **Database Changes:** `code_intel.scm_connections`, `code_intel.repositories`, `code_intel.scan_jobs`.
-- **APIs & Events:** `POST /webhooks/github`, `/api/v1/repositories`, `RepositoryConnected`, `RepositoryScanRequested`.
-- **Tests:** HMAC signature verification tests (valid/tampered/replay), WireMock GitHub API integration tests.
+- **Features:** GitHub App installation flow, HMAC-SHA256 webhook receiver with durable deduplication, `SourceControlConnector` SPI (`GitHubSourceControlConnector` + deterministic `SampleRepositoryConnector`), scan job queue & UI status dashboard, Pub/Sub transactional outbox & idempotent consumer.
+- **Services Involved:** `code-intelligence-service`, `api-gateway`, `apps/web`.
+- **Database Changes:** `code_intel.github_installations`, `code_intel.github_install_states`, `code_intel.repositories`, `code_intel.repository_branches`, `code_intel.repository_scan_jobs`, `code_intel.webhook_deliveries`.
+- **APIs & Events:** `POST /webhooks/github`, `/api/v1/source-control/overview`, `/api/v1/repositories/**`, `/api/v1/scans/**`, `GitHubInstallationConnected`, `GitHubInstallationDisconnected`, `RepositoryConnected`, `RepositoryUpdated`, `RepositoryDisconnected`, `RepositoryScanRequested`, `RepositoryScanStarted`, `RepositoryScanCompleted`, `RepositoryScanFailed`.
+- **Tests:** GitHub App JWT/token tests, HMAC signature & replay tests, Testcontainers PostgreSQL RLS + OPA + Pub/Sub Emulator integration test, Pact consumer/provider tests, Vitest & Playwright E2E.
 - **Acceptance Criteria / DoD:** Pushing a commit or opening a PR in a connected GitHub repo reliably triggers a queued `scan_job` within 5 seconds.
 
 ---

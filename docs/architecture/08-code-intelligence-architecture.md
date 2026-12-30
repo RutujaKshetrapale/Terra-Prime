@@ -34,10 +34,10 @@ flowchart LR
   - Organization Permissions: `Members: Read-only` (optional team mapping).
   - **No write access to code, branches, releases, or deployment environments.**
 - **Webhook Signature Verification, Idempotency & Replay Protection:**
-  - Raw request body verified against `X-Hub-Signature-256` using constant-time HMAC-SHA256 (`MessageDigest.isEqual`) with tenant-specific secret retrieved from Google Secret Manager.
-  - **Replay Protection & Idempotency:** Every request requires `X-GitHub-Delivery` UUID; deliveries are atomically recorded in Redis (`SET NX EX 86400`) and `code_intel.webhook_deliveries` so duplicate or replayed webhook deliveries return `200 OK` (idempotent no-op) without re-triggering scans.
-  - Requests exceeding payload bounds (`> 5 MB`) or missing required GitHub headers are rejected immediately with `400`/`401` before JSON deserialization.
-- **Future Source Control Connectors:** `SourceControlConnector` Java SPI defines `authenticateInstallation()`, `verifyWebhook()`, `fetchSnapshot()`, `fetchChangedFiles()`, `postCheckStatus()` so GitLab and Bitbucket plug in cleanly post-MVP without rewriting AST pipelines.
+  - Raw request body verified against `X-Hub-Signature-256` using constant-time HMAC-SHA256 (`MessageDigest.isEqual`) with webhook secret resolved via `SecretResolver` (Google Secret Manager `sm://` in production or environment injection locally).
+  - **Replay Protection & Idempotency:** Every request requires `X-GitHub-Delivery`; deliveries are atomically recorded in `code_intel.webhook_deliveries` (`ON CONFLICT (delivery_id) DO NOTHING`) so duplicate or replayed webhook deliveries return `200 OK` (`DUPLICATE_IGNORED`) without re-triggering scans.
+  - Requests exceeding payload bounds (`> 5 MB` configurable) or missing required GitHub headers are rejected immediately with `400`/`401`/`413` before JSON deserialization.
+- **Extensible Source Control Connectors:** `SourceControlConnector` Java SPI defines `authenticateInstallation()`, `invalidateAuthentication()`, `getInstallationMetadata()`, `listAccessibleRepositories()`, `getRepositoryMetadata()`, `listBranches()`, `listCommits()`, `getCommitMetadata()`, `getPullRequestMetadata()`, `listChangedFiles()`, and `validateRepositoryAccess()`. Implemented in Stage 4 by `GitHubSourceControlConnector` and deterministic `SampleRepositoryConnector` (local/CI fixtures) so GitLab and Bitbucket plug in post-MVP without rewriting scan orchestration.
 
 ---
 

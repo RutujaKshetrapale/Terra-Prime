@@ -50,6 +50,23 @@
   - `GET /api/v1/apis/{apiId}/versions/{versionId}/endpoints`
 - **Transactional Outbox Events Emitted:** `ServiceRegistered`, `ServiceUpdated`, `ApiRegistered`, `ApiUpdated`, `ApiVersionCreated`, `ApiLifecycleChanged`.
 
+### 1.3 Stage 4 Implemented Source Control, Webhook & Scan Endpoints (`code-intelligence-service`)
+- **Webhook Receiver (HMAC-SHA256 Verified, Replay Protected):**
+  - `POST /webhooks/github` (`ping`, `installation`, `installation_repositories`, `repository`, `push`, `pull_request`)
+- **Overview & Installations:**
+  - `GET /api/v1/source-control/overview`
+  - `POST /api/v1/repositories/connections/github/install-session`, `GET|POST /api/v1/repositories/connections/github/callback`
+  - `POST /api/v1/repositories/connections/github`, `GET /api/v1/repositories/connections`, `DELETE /api/v1/repositories/connections/{connectionId}`
+  - `GET /api/v1/repositories/connections/{connectionId}/remote-repositories`, `POST /api/v1/repositories/connections/{connectionId}/repositories`
+- **Repository Discovery & Management:**
+  - `GET /api/v1/repositories`, `GET /api/v1/repositories/{repositoryId}`
+  - `GET /api/v1/repositories/{repositoryId}/branches`, `GET /api/v1/repositories/{repositoryId}/commits`
+  - `POST /api/v1/repositories/{repositoryId}/sync`, `DELETE /api/v1/repositories/{repositoryId}/connection`
+- **Scan Job Orchestration (Stage 4 Preparation):**
+  - `POST /api/v1/repositories/{repositoryId}/scans`, `GET /api/v1/repositories/{repositoryId}/scans`
+  - `GET /api/v1/scans`, `GET /api/v1/scans/{scanId}`, `POST /api/v1/scans/{scanId}/cancel`, `POST /api/v1/scans/{scanId}/retry`
+- **Transactional Outbox Events Emitted:** `GitHubInstallationConnected`, `GitHubInstallationDisconnected`, `RepositoryConnected`, `RepositoryUpdated`, `RepositoryDisconnected`, `RepositoryScanRequested`, `RepositoryScanStarted`, `RepositoryScanCompleted`, `RepositoryScanFailed`.
+
 ---
 
 ## 2. Event-Driven Architecture (Google Cloud Pub/Sub)

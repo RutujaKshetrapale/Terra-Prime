@@ -3,9 +3,9 @@
 > **Intelligence Beyond APIs.**
 > Enterprise API Intelligence, Compatibility & Evolution Platform.
 
-## Current Status: Stage 3 — API Registry (Centralized Inventory, OpenAPI 3.1 IR & Version History)
+## Current Status: Stage 4 — GitHub Integration, Repository Discovery & Scan Orchestration
 
-Stage 0 architecture blueprints live in [`docs/architecture/`](docs/architecture/). Stage 1 established the monorepo build, local Docker stack, and CI pipelines. Stage 2 delivered Keycloak OIDC + PKCE BFF authentication, multi-tenant lifecycle management, OPA RBAC/ABAC authorization, PostgreSQL RLS, and immutable audit logging. **Stage 3** implements the tenant-isolated API Registry (`api-registry-service` + React Registry UI): Service/API CRUD & lifecycle state machines, OpenAPI 3.0.x/3.1.x YAML & JSON ingestion with Canonical 3.1 IR normalization, SHA-256 deterministic hashing, immutable specification version history, endpoint extraction, transactional outbox events, tenant-safe Redis caching, and Stage 2 audit integration.
+Stage 0 architecture blueprints live in [`docs/architecture/`](docs/architecture/). Stage 1 established the monorepo build, local Docker stack, and CI pipelines. Stage 2 delivered Keycloak OIDC + PKCE BFF authentication, multi-tenant lifecycle management, OPA RBAC/ABAC authorization, PostgreSQL RLS, and immutable audit logging. Stage 3 implemented the tenant-isolated API Registry (`api-registry-service` + React Registry UI). **Stage 4** delivers GitHub App integration, extensible `SourceControlConnector` SPI (`GitHubSourceControlConnector` + deterministic `SampleRepositoryConnector`), constant-time HMAC-SHA256 webhook receiver (`POST /webhooks/github`) with durable delivery deduplication, tenant-scoped repository discovery & sync, scan job orchestration (`FULL` / `INCREMENTAL`), Google Cloud Pub/Sub transactional outbox + idempotent consumer, and React Source Control UI. *(AST parsing and API extraction execute in Stage 5.)*
 
 ## Prerequisites (Local Development)
 
@@ -53,9 +53,9 @@ Pre-seeded local test users in realm `terra-prime-local` (`http://localhost:8180
 
 ## Database & Row-Level Security (RLS)
 
-- `terra_prime_dev` executes Flyway migrations (`V1` foundation + Stage 2 `platform/V2__stage2_identity_tenant_audit.sql` + Stage 3 `registry/V2__stage3_api_registry.sql`).
-- Runtime application queries use least-privilege non-superuser roles (`terra_platform_app` on `platform` and `terra_registry_app` on `registry`/`compatibility`, both `NOSUPERUSER NOBYPASSRLS`) with `FORCE ROW LEVEL SECURITY` enabled on all tenant-owned tables.
-- Transaction-scoped `set_config('app.current_tenant_id', ..., true)` and `set_config('app.current_user_id', ..., true)` prevent cross-tenant leakage across HikariCP pooled connections (`connection-init-sql: "RESET app.current_tenant_id; RESET app.current_user_id"`).
+- `terra_prime_dev` executes Flyway migrations (`V1` foundation + Stage 2 `platform/V2__stage2_identity_tenant_audit.sql` + Stage 3 `registry/V2__stage3_api_registry.sql` + Stage 4 `code_intel/V2__stage4_github_discovery_scans.sql`).
+- Runtime application queries use least-privilege non-superuser roles (`terra_platform_app` on `platform`, `terra_registry_app` on `registry`/`compatibility`, and `terra_code_intel_app` on `code_intel`, all `NOSUPERUSER NOBYPASSRLS`) with `FORCE ROW LEVEL SECURITY` enabled on all tenant-owned tables.
+- Transaction-scoped `set_config('app.current_tenant_id', ..., true)` and `set_config('app.current_user_id', ..., true)` prevent cross-tenant leakage across HikariCP pooled connections (`connection-init-sql: "RESET ..."`).
 - `platform.audit_logs` and `registry.api_versions` enforce database immutability triggers blocking `UPDATE` and `DELETE` mutations.
 
 ## Running Tests
@@ -64,14 +64,21 @@ Pre-seeded local test users in realm `terra-prime-local` (`http://localhost:8180
 - **Live PostgreSQL RLS + OPA + REST Assured Integration Tests (with Docker Compose infra up):**
   `mvn -B -pl services/platform-core-service test -Dtest=LiveInfraRlsAndOpaIntegrationTest -Dterra.liveInfra=true`
   `mvn -B -pl services/api-registry-service test -Dtest=RegistryLiveInfraRlsAndOpaIntegrationTest -Dterra.liveInfra=true`
+- **Testcontainers Full Container Integration Tests (PostgreSQL + OPA + Pub/Sub Emulator):**
+  `mvn -B -pl services/code-intelligence-service test -Dtest=CodeIntelPostgresRlsAndOpaIntegrationTest`
 - **OPA Rego Policy Tests:** `docker run --rm -v "${PWD}/contracts/opa/policies:/policies:ro" openpolicyagent/opa:latest test /policies -v`
 - **Python AI Service:** `cd ai/ai-orchestrator-service && ruff check . && pytest -v`
 - **Frontend (Lint, Typecheck, Vitest, Build):** `cd apps/web && npm run lint && npm run typecheck && npm test && npm run build`
 - **Playwright E2E:** `cd apps/web && npm run test:e2e`
+
+## GitHub App & Local Sample Connector
+
+- See [`docs/guides/github-app-and-webhook-setup.md`](docs/guides/github-app-and-webhook-setup.md) for GitHub App permissions, callback URLs, webhook setup, and Google Secret Manager references.
+- Local development and CI run deterministically without real GitHub credentials using `SampleRepositoryConnector` (`SAMPLE_CONNECTOR_ENABLED=true`) and the local Pub/Sub Emulator (`PUBSUB_EMULATOR_HOST=localhost:8085`).
 
 ## Services Not Fully Emulated Locally
 
 - **Google Cloud Workflows:** Replaced in local profile until Stage 10.
 - **Vertex AI (Gemini & Embeddings):** Runs in deterministic `AI_PROVIDER=mock` mode locally with zero GCP credentials required.
 - **BigQuery & Looker Studio:** Async analytics sink is excluded from local Docker Compose.
-- **GitHub App External Webhooks:** Deferred to Stage 4.
+- **Stage 5 AST / Polyglot Parser Worker:** Deferred to Stage 5 (`preparationSummary.astParsingImplemented=false`).

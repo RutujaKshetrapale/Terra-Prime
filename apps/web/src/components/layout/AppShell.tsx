@@ -10,6 +10,9 @@ import {
   LayoutDashboard,
   Boxes,
   BookOpen,
+  GitBranch,
+  FolderGit2,
+  Play,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +24,9 @@ const navItems = [
   { to: "/registry", label: "API Registry", icon: BookOpen, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/services", label: "Services", icon: Boxes, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/apis", label: "API Inventory", icon: Layers, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
+  { to: "/source-control", label: "Source Control", icon: GitBranch, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
+  { to: "/repositories", label: "Repositories", icon: FolderGit2, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
+  { to: "/scans", label: "Scan Jobs", icon: Play, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/tenants", label: "Tenants", icon: Building2, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/teams", label: "Teams", icon: Users, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
   { to: "/members", label: "Members & Roles", icon: Shield, roles: ["ORG_ADMIN", "ENGINEER", "VIEWER"] },
@@ -105,7 +111,7 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Badge>Stage 3 API Registry</Badge>
+            <Badge>Stage 4 Source Control</Badge>
             <Button variant="outline" size="sm" onClick={() => void logout()}>
               <LogOut className="mr-1.5 h-3.5 w-3.5" />
               Sign Out
