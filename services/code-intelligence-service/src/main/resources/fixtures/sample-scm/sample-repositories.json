@@ -1,0 +1,195 @@
+{
+  "installation": {
+    "externalInstallationId": 990001,
+    "accountLogin": "terra-prime-samples",
+    "accountType": "SAMPLE_ORG",
+    "repositorySelection": "ALL",
+    "permissions": {
+      "contents": "read",
+      "metadata": "read",
+      "pull_requests": "write",
+      "checks": "write"
+    }
+  },
+  "repositories": [
+    {
+      "externalRepositoryId": 9001001,
+      "owner": "terra-prime-samples",
+      "name": "acme-payments-service",
+      "fullName": "terra-prime-samples/acme-payments-service",
+      "description": "Sample Spring Boot 3 payment ledger service for deterministic local repository discovery and scan orchestration.",
+      "defaultBranch": "main",
+      "visibility": "PRIVATE",
+      "archived": false,
+      "htmlUrl": "https://sample.terraprime.local/terra-prime-samples/acme-payments-service",
+      "branches": [
+        {
+          "name": "main",
+          "latestCommitSha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001",
+          "isDefault": true
+        },
+        {
+          "name": "feat/idempotency-headers",
+          "latestCommitSha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60002",
+          "isDefault": false
+        }
+      ],
+      "commits": [
+        {
+          "sha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60002",
+          "branch": "feat/idempotency-headers",
+          "message": "feat: add Idempotency-Key header to payment intent endpoint",
+          "authorName": "Sample Engineer",
+          "authorEmail": "eng@sample.terraprime.local",
+          "committedAt": "2026-12-28T11:30:00Z",
+          "parentSha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001"
+        },
+        {
+          "sha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001",
+          "branch": "main",
+          "message": "chore: stabilize v1 payments OpenAPI contract",
+          "authorName": "Sample Engineer",
+          "authorEmail": "eng@sample.terraprime.local",
+          "committedAt": "2026-12-27T09:15:00Z",
+          "parentSha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60000"
+        },
+        {
+          "sha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60000",
+          "branch": "main",
+          "message": "init: bootstrap sample payments service repository",
+          "authorName": "Sample Admin",
+          "authorEmail": "admin@sample.terraprime.local",
+          "committedAt": "2026-12-20T08:00:00Z",
+          "parentSha": null
+        }
+      ],
+      "pullRequests": [
+        {
+          "number": 42,
+          "title": "Add Idempotency-Key header to payment creation",
+          "state": "OPEN",
+          "baseBranch": "main",
+          "headBranch": "feat/idempotency-headers",
+          "baseCommitSha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001",
+          "headCommitSha": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60002",
+          "authorLogin": "sample-engineer"
+        }
+      ],
+      "changedFilesByRange": {
+        "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001..a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60002": [
+          {
+            "path": "src/main/java/com/acme/payments/PaymentController.java",
+            "status": "MODIFIED",
+            "additions": 18,
+            "deletions": 4
+          },
+          {
+            "path": "openapi/payments-v1.yaml",
+            "status": "MODIFIED",
+            "additions": 12,
+            "deletions": 2
+          }
+        ],
+        "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60000..a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001": [
+          {
+            "path": "openapi/payments-v1.yaml",
+            "status": "MODIFIED",
+            "additions": 40,
+            "deletions": 10
+          }
+        ]
+      }
+    },
+    {
+      "externalRepositoryId": 9001002,
+      "owner": "terra-prime-samples",
+      "name": "acme-billing-python",
+      "fullName": "terra-prime-samples/acme-billing-python",
+      "description": "Sample FastAPI billing service with Pydantic models and downstream payment client calls.",
+      "defaultBranch": "main",
+      "visibility": "INTERNAL",
+      "archived": false,
+      "htmlUrl": "https://sample.terraprime.local/terra-prime-samples/acme-billing-python",
+      "branches": [
+        {
+          "name": "main",
+          "latestCommitSha": "b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60011",
+          "isDefault": true
+        },
+        {
+          "name": "release/2026.12",
+          "latestCommitSha": "b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60010",
+          "isDefault": false
+        }
+      ],
+      "commits": [
+        {
+          "sha": "b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60011",
+          "branch": "main",
+          "message": "fix: handle decimal precision in invoice totals",
+          "authorName": "Sample Engineer",
+          "authorEmail": "eng@sample.terraprime.local",
+          "committedAt": "2026-12-28T14:20:00Z",
+          "parentSha": "b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60010"
+        },
+        {
+          "sha": "b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60010",
+          "branch": "release/2026.12",
+          "message": "chore: cut December billing release branch",
+          "authorName": "Sample Admin",
+          "authorEmail": "admin@sample.terraprime.local",
+          "committedAt": "2026-12-25T10:00:00Z",
+          "parentSha": null
+        }
+      ],
+      "pullRequests": [],
+      "changedFilesByRange": {
+        "b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60010..b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60011": [
+          {
+            "path": "app/routers/invoices.py",
+            "status": "MODIFIED",
+            "additions": 9,
+            "deletions": 3
+          },
+          {
+            "path": "app/clients/payments_client.py",
+            "status": "MODIFIED",
+            "additions": 5,
+            "deletions": 1
+          }
+        ]
+      }
+    },
+    {
+      "externalRepositoryId": 9001003,
+      "owner": "terra-prime-samples",
+      "name": "acme-checkout-web-ts",
+      "fullName": "terra-prime-samples/acme-checkout-web-ts",
+      "description": "Sample TypeScript NestJS checkout orchestrator consuming payments and billing APIs.",
+      "defaultBranch": "main",
+      "visibility": "RESTRICTED",
+      "archived": false,
+      "htmlUrl": "https://sample.terraprime.local/terra-prime-samples/acme-checkout-web-ts",
+      "branches": [
+        {
+          "name": "main",
+          "latestCommitSha": "c1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60021",
+          "isDefault": true
+        }
+      ],
+      "commits": [
+        {
+          "sha": "c1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60021",
+          "branch": "main",
+          "message": "feat: add checkout session confirmation endpoint",
+          "authorName": "Sample Engineer",
+          "authorEmail": "eng@sample.terraprime.local",
+          "committedAt": "2026-12-26T16:45:00Z",
+          "parentSha": null
+        }
+      ],
+      "pullRequests": [],
+      "changedFilesByRange": {}
+    }
+  ]
+}

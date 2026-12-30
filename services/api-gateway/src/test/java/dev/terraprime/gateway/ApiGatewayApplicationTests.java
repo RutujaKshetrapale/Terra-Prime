@@ -107,4 +107,22 @@ class ApiGatewayApplicationTests {
                             .contains("response_type=code");
                 });
     }
+
+    @Test
+    void repositoryAndScanRoutesRequireAuthenticationWhileGitHubWebhookBypassesOidcAndCsrf() {
+        webTestClient.get().uri("/api/v1/repositories")
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        webTestClient.get().uri("/api/v1/scans")
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        // /webhooks/github bypasses OIDC & CSRF (downstream HMAC-SHA256 authenticates it);
+        // with no backend running on 8083 during Gateway unit tests, gateway attempts to proxy (5xx/502) rather than returning 401/403.
+        webTestClient.post().uri("/webhooks/github")
+                .bodyValue("{}")
+                .exchange()
+                .expectStatus().is5xxServerError();
+    }
 }

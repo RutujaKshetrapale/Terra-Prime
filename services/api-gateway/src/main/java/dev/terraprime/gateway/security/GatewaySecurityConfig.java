@@ -26,6 +26,7 @@ import org.springframework.security.web.server.authentication.logout.ServerLogou
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.CsrfToken;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
@@ -33,6 +34,7 @@ import org.springframework.web.server.WebFilter;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Stage 2 Backend-for-Frontend (BFF) security configuration at API Gateway.
@@ -64,15 +66,27 @@ public class GatewaySecurityConfig {
         ServerLogoutSuccessHandler oidcLogoutSuccessHandler =
                 oidcLogoutSuccessHandler(clientRegistrationRepository);
 
+        ServerWebExchangeMatcher csrfProtectionMatcher = exchange -> {
+            HttpMethod method = exchange.getRequest().getMethod();
+            String path = exchange.getRequest().getPath().value();
+            if (method == null || Set.of("GET", "HEAD", "TRACE", "OPTIONS").contains(method.name())
+                    || "/webhooks/github".equals(path)) {
+                return ServerWebExchangeMatcher.MatchResult.notMatch();
+            }
+            return ServerWebExchangeMatcher.MatchResult.match();
+        };
+
         return http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf
+                        .requireCsrfProtectionMatcher(csrfProtectionMatcher)
                         .csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .pathMatchers(HttpMethod.POST, "/webhooks/github").permitAll()
                         .pathMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**",

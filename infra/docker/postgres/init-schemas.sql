@@ -31,3 +31,14 @@ END $$;
 
 GRANT USAGE ON SCHEMA registry TO terra_registry_app;
 GRANT USAGE ON SCHEMA compatibility TO terra_registry_app;
+
+-- Least-privilege runtime role for code-intelligence-service (no superuser, no BYPASSRLS)
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'terra_code_intel_app') THEN
+        CREATE ROLE terra_code_intel_app LOGIN PASSWORD 'local-dev-code-intel-app-password-change-me'
+            NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    END IF;
+END $$;
+
+GRANT USAGE ON SCHEMA code_intel TO terra_code_intel_app;

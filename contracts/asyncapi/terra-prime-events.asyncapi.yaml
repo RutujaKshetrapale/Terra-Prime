@@ -1,10 +1,11 @@
 asyncapi: 3.0.0
 info:
   title: TERRA PRIME Domain Events
-  version: 0.3.0-stage3
+  version: 0.4.0-stage4
   description: >
     AsyncAPI 3.0 specification defining the canonical event envelope,
-    Google Cloud Pub/Sub channels, and Stage 3 API Registry transactional outbox events.
+    Google Cloud Pub/Sub channels, Stage 3 API Registry events, and
+    Stage 4 Source Control & Scan Orchestration transactional outbox events.
 channels:
   serviceRegistered:
     address: tp.registry.service
@@ -41,8 +42,48 @@ channels:
     messages:
       canonicalEvent:
         $ref: "#/components/messages/CanonicalEventEnvelope"
+  gitHubInstallationConnected:
+    address: tp.codeintel.installation
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  gitHubInstallationDisconnected:
+    address: tp.codeintel.installation
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  repositoryConnected:
+    address: tp.codeintel.repo
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  repositoryUpdated:
+    address: tp.codeintel.repo
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  repositoryDisconnected:
+    address: tp.codeintel.repo
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
   repositoryScanRequested:
     address: tp.codeintel.scan-cmd
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  repositoryScanStarted:
+    address: tp.codeintel.scan-evt
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  repositoryScanCompleted:
+    address: tp.codeintel.scan-evt
+    messages:
+      canonicalEvent:
+        $ref: "#/components/messages/CanonicalEventEnvelope"
+  repositoryScanFailed:
+    address: tp.codeintel.scan-evt
     messages:
       canonicalEvent:
         $ref: "#/components/messages/CanonicalEventEnvelope"

@@ -195,3 +195,140 @@ engineer_owns_resource if {
 	input.resource.owner_team_id != ""
 	input.resource.owner_team_id in input.actor.team_ids
 }
+
+# ==============================================================================
+# Stage 4: Source Control, Repository Discovery & Scan Job RBAC + ABAC Rules
+# ==============================================================================
+
+# Installations: viewing allowed for all active members in ACTIVE tenant;
+# connecting/disconnecting installations strictly ORG_ADMIN (tenant-level integration control).
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:installation:read"
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role == "ORG_ADMIN"
+	input.action in {
+		"scm:installation:connect",
+		"scm:installation:disconnect",
+	}
+}
+
+# Repository reads: allowed for active members unless RESTRICTED visibility requires team ownership or ORG_ADMIN
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:repository:read"
+	not restricted_repository
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:repository:read"
+	restricted_repository
+	input.actor.tenant_role == "ORG_ADMIN"
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:repository:read"
+	restricted_repository
+	engineer_owns_resource
+}
+
+restricted_repository if {
+	input.resource.visibility == "RESTRICTED"
+}
+
+# Repository connection & sync: ORG_ADMIN or ENGINEER in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role in {"ORG_ADMIN", "ENGINEER"}
+	input.action in {
+		"scm:repository:connect",
+		"scm:repository:sync",
+	}
+}
+
+# Repository disconnect: ORG_ADMIN or owning ENGINEER in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:repository:disconnect"
+	input.actor.tenant_role == "ORG_ADMIN"
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:repository:disconnect"
+	input.actor.tenant_role == "ENGINEER"
+	engineer_owns_resource
+}
+
+# Scan reads: all active tenant members (respecting non-restricted or owned restricted repo)
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:scan:read"
+	not restricted_repository
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:scan:read"
+	restricted_repository
+	input.actor.tenant_role == "ORG_ADMIN"
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:scan:read"
+	restricted_repository
+	engineer_owns_resource
+}
+
+# Scan requests (full / incremental): ORG_ADMIN or ENGINEER in ACTIVE tenant
+allow if {
+	active_member
+	tenant_active
+	input.actor.tenant_role in {"ORG_ADMIN", "ENGINEER"}
+	input.action in {
+		"scm:scan:full",
+		"scm:scan:incremental",
+	}
+}
+
+# Scan cancellation: ORG_ADMIN, or ENGINEER who requested the scan or owns the repository
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:scan:cancel"
+	input.actor.tenant_role == "ORG_ADMIN"
+}
+
+allow if {
+	active_member
+	tenant_active
+	input.action == "scm:scan:cancel"
+	input.actor.tenant_role == "ENGINEER"
+	scan_requester_or_owner
+}
+
+scan_requester_or_owner if {
+	input.resource.requested_by != ""
+	input.resource.requested_by == input.actor.user_id
+}
+
+scan_requester_or_owner if {
+	engineer_owns_resource
+}

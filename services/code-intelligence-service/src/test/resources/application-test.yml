@@ -5,3 +5,15 @@ spring:
       - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
   flyway:
     enabled: false
+
+app:
+  codeintel:
+    sample-connector:
+      enabled: true
+    github:
+      app-id: 123456
+      app-slug: terra-prime-test
+      webhook-secret: test-webhook-secret-key-for-hmac-sha256
+      max-webhook-body-bytes: 4096
+    pubsub:
+      enabled: false

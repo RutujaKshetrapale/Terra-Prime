@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
-  title: TERRA PRIME Platform Foundation, Identity & API Registry API
-  version: 0.3.0-stage3
+  title: TERRA PRIME Platform Foundation, Identity, API Registry & Source Control API
+  version: 0.4.0-stage4
   description: >
-    Stage 2 and Stage 3 OpenAPI 3.1 contract covering BFF OIDC/PKCE authentication,
+    Stage 2, Stage 3, and Stage 4 OpenAPI 3.1 contract covering BFF OIDC/PKCE authentication,
     multi-tenant lifecycle management, teams, tenant memberships, immutable audit logs,
-    and centralized API Registry services, APIs, canonical 3.1 versions, and endpoints.
+    centralized API Registry, GitHub App integration, repository discovery, webhooks, and scan job orchestration.
 servers:
   - url: http://localhost:8080
     description: Local API Gateway (BFF)
@@ -387,6 +387,246 @@ paths:
       responses:
         "200":
           description: Paged endpoint operations
+  /webhooks/github:
+    post:
+      operationId: receiveGitHubWebhook
+      summary: Receive and verify GitHub App webhooks using HMAC-SHA256 signature and durable delivery deduplication
+      tags: [Webhooks]
+      responses:
+        "200":
+          description: Duplicate delivery ignored or ping acknowledged
+        "202":
+          description: Valid webhook accepted and queued durably
+        "400":
+          description: Malformed webhook payload or missing delivery headers
+        "401":
+          description: Missing or invalid X-Hub-Signature-256 signature
+        "413":
+          description: Payload exceeds configured body size limit
+  /api/v1/source-control/overview:
+    get:
+      operationId: getSourceControlOverview
+      summary: Retrieve tenant-scoped source-control connection counts, repositories, recent syncs, and scan jobs
+      tags: [SourceControl]
+      responses:
+        "200":
+          description: Source control overview
+  /api/v1/repositories/connections/github/install-session:
+    post:
+      operationId: createGitHubInstallSession
+      summary: Generate signed state nonce and GitHub App installation URL bound to tenant and actor (ORG_ADMIN only)
+      tags: [SourceControl]
+      responses:
+        "201":
+          description: Install session created
+  /api/v1/repositories/connections/github/callback:
+    post:
+      operationId: completeGitHubInstallCallback
+      summary: Verify installation callback state, associate GitHub App installation with tenant, and discover repositories
+      tags: [SourceControl]
+      responses:
+        "201":
+          description: Installation connected
+  /api/v1/repositories/connections/github:
+    post:
+      operationId: connectGitHubOrSampleInstallation
+      summary: Connect a GitHub App installation or explicit Sample repository installation to the active tenant (ORG_ADMIN only)
+      tags: [SourceControl]
+      responses:
+        "201":
+          description: Installation connected
+  /api/v1/repositories/connections:
+    get:
+      operationId: listSourceControlConnections
+      summary: List tenant source-control installations
+      tags: [SourceControl]
+      responses:
+        "200":
+          description: Paged installations
+  /api/v1/repositories/connections/{connectionId}:
+    delete:
+      operationId: disconnectInstallation
+      summary: Disconnect a source-control installation and its repositories (ORG_ADMIN only)
+      tags: [SourceControl]
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Installation disconnected
+  /api/v1/repositories/connections/{connectionId}/remote-repositories:
+    get:
+      operationId: discoverRemoteRepositories
+      summary: Discover accessible repositories from the installation's SourceControlConnector
+      tags: [SourceControl]
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Accessible remote repositories
+  /api/v1/repositories/connections/{connectionId}/repositories:
+    post:
+      operationId: connectRepositoriesFromInstallation
+      summary: Connect selected or all discovered repositories under an installation
+      tags: [SourceControl]
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Repositories connected
+  /api/v1/repositories:
+    get:
+      operationId: listConnectedRepositories
+      summary: Search, filter, and paginate connected repositories in the active tenant
+      tags: [Repositories]
+      responses:
+        "200":
+          description: Paged connected repositories
+  /api/v1/repositories/{repositoryId}:
+    get:
+      operationId: getRepository
+      summary: Retrieve connected repository details
+      tags: [Repositories]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Repository record
+  /api/v1/repositories/{repositoryId}/branches:
+    get:
+      operationId: listRepositoryBranches
+      summary: List synchronized branches for a connected repository
+      tags: [Repositories]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Repository branches
+  /api/v1/repositories/{repositoryId}/commits:
+    get:
+      operationId: listRepositoryCommits
+      summary: List recent commits from the repository's SourceControlConnector
+      tags: [Repositories]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Recent commits
+  /api/v1/repositories/{repositoryId}/sync:
+    post:
+      operationId: syncRepository
+      summary: Synchronize repository metadata and branches via SourceControlConnector
+      tags: [Repositories]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Repository synchronized
+  /api/v1/repositories/{repositoryId}/connection:
+    delete:
+      operationId: disconnectRepository
+      summary: Disconnect a repository from the active tenant
+      tags: [Repositories]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Repository disconnected
+  /api/v1/repositories/{repositoryId}/scans:
+    post:
+      operationId: createScanJob
+      summary: Request a FULL or INCREMENTAL scan preparation job for a connected repository
+      tags: [Scans]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Scan job queued
+    get:
+      operationId: listRepositoryScans
+      summary: List scan job history for a repository
+      tags: [Scans]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paged scan jobs
+  /api/v1/scans:
+    get:
+      operationId: listTenantScans
+      summary: List scan jobs across the active tenant
+      tags: [Scans]
+      responses:
+        "200":
+          description: Paged scan jobs
+  /api/v1/scans/{scanId}:
+    get:
+      operationId: getScanJob
+      summary: Retrieve scan job details and status
+      tags: [Scans]
+      parameters:
+        - name: scanId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Scan job record
+  /api/v1/scans/{scanId}/cancel:
+    post:
+      operationId: cancelScanJob
+      summary: Safely cancel a QUEUED or RUNNING scan job
+      tags: [Scans]
+      parameters:
+        - name: scanId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Scan job cancelled
+  /api/v1/scans/{scanId}/retry:
+    post:
+      operationId: retryScanJob
+      summary: Retry a FAILED scan job within bounded attempts
+      tags: [Scans]
+      parameters:
+        - name: scanId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Scan job re-queued
 components:
   schemas:
     ProblemDetail:

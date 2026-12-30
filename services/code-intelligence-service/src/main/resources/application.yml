@@ -5,17 +5,55 @@ spring:
   application:
     name: code-intelligence-service
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}
-    username: ${POSTGRES_USER:terra_prime_dev}
-    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:terra_prime}?options=-c%20TimeZone%3DUTC
+    username: ${POSTGRES_APP_USER:terra_prime_dev}
+    password: ${POSTGRES_APP_PASSWORD:local-dev-postgres-password-change-me}
     hikari:
       maximum-pool-size: 10
-      connection-init-sql: "RESET app.current_tenant_id"
+      connection-init-sql: "RESET app.current_tenant_id; RESET app.current_user_id; RESET app.webhook_ingestion"
   flyway:
     enabled: true
     schemas: code_intel
     default-schema: code_intel
     baseline-on-migrate: true
+    user: ${POSTGRES_USER:terra_prime_dev}
+    password: ${POSTGRES_PASSWORD:local-dev-postgres-password-change-me}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:terra-prime-local}/protocol/openid-connect/certs
+
+app:
+  opa:
+    base-url: ${OPA_URL:http://localhost:8181}
+    policy-path: /v1/data/terraprime/authz/allow
+  platform-core:
+    base-url: ${PLATFORM_CORE_URL:http://localhost:8081}
+  codeintel:
+    sample-connector:
+      enabled: ${SAMPLE_CONNECTOR_ENABLED:true}
+      fixture-path: classpath:fixtures/sample-scm/sample-repositories.json
+    github:
+      app-id: ${GITHUB_APP_ID:000000}
+      app-slug: ${GITHUB_APP_SLUG:terra-prime-local}
+      private-key-pem: ${GITHUB_APP_PRIVATE_KEY_PEM:}
+      private-key-secret-ref: ${GITHUB_APP_PRIVATE_KEY_SECRET_REF:}
+      webhook-secret: ${GITHUB_WEBHOOK_SECRET:local-dev-webhook-secret-placeholder}
+      webhook-secret-ref: ${GITHUB_WEBHOOK_SECRET_REF:}
+      api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+      web-base-url: ${GITHUB_WEB_BASE_URL:https://github.com}
+      callback-url: ${GITHUB_CALLBACK_URL:http://localhost:5173/source-control/github/callback}
+      token-refresh-margin-seconds: 60
+      max-webhook-body-bytes: ${GITHUB_MAX_WEBHOOK_BYTES:5242880}
+      install-state-ttl-seconds: 600
+    pubsub:
+      enabled: ${PUBSUB_ENABLED:false}
+      project-id: ${GCP_PROJECT_ID:terra-prime-local}
+      emulator-host: ${PUBSUB_EMULATOR_HOST:localhost:8085}
+      outbox-poll-ms: 500
+      consumer-poll-ms: 500
+      auto-create-resources: true
 
 springdoc:
   api-docs:

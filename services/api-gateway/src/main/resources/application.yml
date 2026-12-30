@@ -58,7 +58,7 @@ spring:
         - id: code-intelligence
           uri: ${CODE_INTELLIGENCE_URL:http://localhost:8083}
           predicates:
-            - Path=/api/v1/code-intel/**,/webhooks/github
+            - Path=/api/v1/code-intel/**,/api/v1/source-control/**,/api/v1/repositories/**,/api/v1/scans/**,/webhooks/github
         - id: dependency-graph
           uri: ${DEPENDENCY_GRAPH_URL:http://localhost:8084}
           predicates:

@@ -139,3 +139,170 @@ test_denies_registry_mutations_when_tenant_suspended if {
 		"tenant": {"id": "tenant-a", "status": "SUSPENDED"},
 	}
 }
+
+# Stage 4: Source Control & Scan Job OPA Tests
+
+test_allows_org_admin_connect_and_disconnect_installation if {
+	authz.allow with input as {
+		"actor": {"user_id": "u-1", "global_roles": ["ORG_ADMIN"], "tenant_role": "ORG_ADMIN"},
+		"action": "scm:installation:connect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-1", "global_roles": ["ORG_ADMIN"], "tenant_role": "ORG_ADMIN"},
+		"action": "scm:installation:disconnect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_denies_engineer_and_viewer_installation_management if {
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "scm:installation:connect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "scm:installation:disconnect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:installation:connect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_allows_viewer_read_installations_repositories_and_scans if {
+	authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:installation:read",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:repository:read",
+		"resource": {"tenant_id": "tenant-a", "visibility": "PRIVATE"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:scan:read",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_denies_viewer_mutations_on_repositories_and_scans if {
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:repository:connect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:repository:sync",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:scan:full",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:scan:incremental",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-3", "global_roles": ["VIEWER"], "tenant_role": "VIEWER"},
+		"action": "scm:scan:cancel",
+		"resource": {"tenant_id": "tenant-a", "requested_by": "u-3"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_allows_engineer_connect_sync_and_scan_repositories if {
+	authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "scm:repository:connect",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "scm:repository:sync",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "scm:scan:full",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER"},
+		"action": "scm:scan:incremental",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_enforces_abac_for_cancel_scan_disconnect_repo_and_restricted_visibility if {
+	authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER", "team_ids": []},
+		"action": "scm:scan:cancel",
+		"resource": {"tenant_id": "tenant-a", "requested_by": "u-2", "owner_user_id": "u-99"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER", "team_ids": []},
+		"action": "scm:scan:cancel",
+		"resource": {"tenant_id": "tenant-a", "requested_by": "u-99", "owner_user_id": "u-99"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER", "team_ids": []},
+		"action": "scm:repository:disconnect",
+		"resource": {"tenant_id": "tenant-a", "owner_user_id": "u-99"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER", "team_ids": []},
+		"action": "scm:repository:read",
+		"resource": {"tenant_id": "tenant-a", "visibility": "RESTRICTED", "owner_user_id": "u-99"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	authz.allow with input as {
+		"actor": {"user_id": "u-2", "global_roles": ["ENGINEER"], "tenant_role": "ENGINEER", "team_ids": ["team-sec"]},
+		"action": "scm:repository:read",
+		"resource": {"tenant_id": "tenant-a", "visibility": "RESTRICTED", "owner_team_id": "team-sec"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+}
+
+test_denies_cross_tenant_scm_access_and_suspended_tenant if {
+	not authz.allow with input as {
+		"actor": {"user_id": "u-1", "global_roles": ["ORG_ADMIN"], "tenant_role": "ORG_ADMIN"},
+		"action": "scm:repository:read",
+		"resource": {"tenant_id": "tenant-b"},
+		"tenant": {"id": "tenant-a", "status": "ACTIVE"},
+	}
+	not authz.allow with input as {
+		"actor": {"user_id": "u-1", "global_roles": ["ORG_ADMIN"], "tenant_role": "ORG_ADMIN"},
+		"action": "scm:scan:full",
+		"resource": {"tenant_id": "tenant-a"},
+		"tenant": {"id": "tenant-a", "status": "SUSPENDED"},
+	}
+}

@@ -22,8 +22,8 @@
         <module>libs/java-common</module>
         <module>services/api-gateway</module>
         <module>services/api-registry-service</module>
-        <module>services/platform-core-service</module>
         <module>services/code-intelligence-service</module>
+        <module>services/platform-core-service</module>
         <module>services/dependency-graph-service</module>
         <module>services/release-governance-service</module>
     </modules>
