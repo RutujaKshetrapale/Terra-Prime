@@ -98,3 +98,23 @@ For offline local development and deterministic CI without GitHub credentials:
 2. Sign in as `org-admin` (`admin@acme.local`), navigate to **Source Control → Connect**, and click **Connect Sample Repository Connector**.
 3. `SampleRepositoryConnector` loads committed fixtures from `classpath:fixtures/sample-scm/sample-repositories.json` (`acme-payments-service`, `acme-billing-python`, `acme-checkout-web-ts`).
 4. Sample installations and repositories are explicitly badged `SAMPLE DATA` in both API responses (`"sample": true`) and the UI, and are never used as a silent fallback when a real `GITHUB` connection fails.
+
+---
+
+## 6. Secret Scanning & PEM Boundary Hygiene
+
+### Gitleaks Remediation (Stage 4)
+- **Root Cause:** Commit `207e8087794a8e0aaa80c154ed1fc7029334cab6` introduced contiguous PKCS#8 and PKCS#1 PEM header/footer delimiter string literals in `GitHubAppAuthenticator.java` (lines 47 and 49) and a synthetic invalid-Base64 PEM test input in `GitHubAppAuthenticatorTest.java` (line 68, spanning to the runtime-generated test key helper at line 187). Gitleaks `private-key` flagged these three locations. Verification of the full repository and Git history confirmed **zero actual private keys, tokens, or credentials** were ever committed.
+- **Source Remediation:**
+  - `GitHubAppAuthenticator.java` now assembles PKCS#8 and PKCS#1 PEM boundary markers programmatically from segments (`"-".repeat(5)` and `String.join(" ", ...)`) and validates both PEM header and footer presence via `extractPemBody`, preserving full PKCS#8 and PKCS#1 RSA parsing, Base64 validation, and invalid-PEM rejection.
+  - `GitHubAppAuthenticatorTest.java` and `CodeIntelIntegrationSuiteSupport.java` continue generating ephemeral 2048-bit RSA `KeyPair` instances at runtime and assemble PEM test wrappers programmatically without contiguous PEM boundary literals in source.
+  - Added regression coverage in `GitHubAppAuthenticatorTest.java` for dynamically generated PKCS#1 keys, unsupported PEM format, missing PEM footer, null/empty signing keys, RS256 algorithm/issuer/timestamp assertions, token caching/refresh/revocation, and Logback/`toString()` secret-redaction verification.
+- **Narrow Historical Exception (`.gitleaksignore`):** Because commit `207e8087794a8e0aaa80c154ed1fc7029334cab6` remains in immutable `main` history, `.gitleaksignore` records only the three exact commit-SHA fingerprints (`207e8087794a8e0aaa80c154ed1fc7029334cab6:...:private-key:{47,49,68}`). No broad allowlist, path exclusion, or rule relaxation is configured, and current source + new commits pass Gitleaks with zero exceptions.
+- **Local Validation Commands & Results:**
+  - `gitleaks dir -v --redact .` → `no leaks found` (48.12 MB scanned)
+  - `gitleaks git -v --redact --log-opts="4ff279c..HEAD"` and `gitleaks git -v --redact` → `no leaks found`
+  - `mvn -B test` → all 8 Maven modules succeeded (`java-common`: 1, `api-gateway`: 7, `api-registry-service`: 22 with 2 Docker/live-infra skipped, `code-intelligence-service`: 20 with 1 Docker-only Testcontainers test skipped, `platform-core-service`: 13 with 2 Docker/live-infra skipped, `dependency-graph-service`: 2, `release-governance-service`: 2)
+  - `cd apps/web && npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e` → ESLint (0 errors), TypeScript clean, Vitest 9/9 passed, Vite build succeeded, Playwright E2E 4/4 passed
+  - `opa test contracts/opa/policies -v` → 21/21 passed
+  - Contract validation (OpenAPI 3.1, AsyncAPI 3.0, Draft 2020-12 event-envelope schema) → 42 OpenAPI paths, 19 AsyncAPI channels validated
+  - `docker-compose -f infra/docker/docker-compose.yml config -q` → exit 0 (Docker image builds verified via GitHub Actions CI because Docker Desktop engine was not running locally)

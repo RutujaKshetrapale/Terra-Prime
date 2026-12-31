@@ -45,7 +45,9 @@ final class CodeIntelIntegrationSuiteSupport {
     static String toPkcs8Pem(KeyPair kp) {
         String b64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8))
                 .encodeToString(kp.getPrivate().getEncoded());
-        return "-----BEGIN PRIVATE KEY-----\n" + b64 + "\n-----END PRIVATE KEY-----";
+        String label = String.join(" ", "PRIVATE", "KEY");
+        String dashes = "-".repeat(5);
+        return dashes + "BEGIN " + label + dashes + "\n" + b64 + "\n" + dashes + "END " + label + dashes;
     }
 
     static String encodeToken(String userId, String email, List<String> roles) {

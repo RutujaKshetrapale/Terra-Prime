@@ -1,0 +1,15 @@
+# Narrow, fingerprint-specific exceptions for verified false-positive PEM delimiter
+# literals in historical commit 207e8087794a8e0aaa80c154ed1fc7029334cab6.
+# Source files were refactored in HEAD so current working tree and new commits
+# produce zero Gitleaks findings without suppression; these historical fingerprints
+# remain pinned exclusively to commit 207e8087794a8e0aaa80c154ed1fc7029334cab6
+# (no real private key or credential was ever committed).
+
+# PKCS#8 header/footer parser constants (no key material)
+207e8087794a8e0aaa80c154ed1fc7029334cab6:services/code-intelligence-service/src/main/java/dev/terraprime/codeintel/connector/github/GitHubAppAuthenticator.java:private-key:47
+
+# PKCS#1 header/footer parser constants (no key material)
+207e8087794a8e0aaa80c154ed1fc7029334cab6:services/code-intelligence-service/src/main/java/dev/terraprime/codeintel/connector/github/GitHubAppAuthenticator.java:private-key:49
+
+# Unit test invalid-Base64 PEM fixture + runtime-generated ephemeral RSA keypair helper
+207e8087794a8e0aaa80c154ed1fc7029334cab6:services/code-intelligence-service/src/test/java/dev/terraprime/codeintel/connector/github/GitHubAppAuthenticatorTest.java:private-key:68

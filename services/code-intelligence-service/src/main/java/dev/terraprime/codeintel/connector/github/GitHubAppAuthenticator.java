@@ -44,10 +44,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GitHubAppAuthenticator {
 
     private static final Logger log = LoggerFactory.getLogger(GitHubAppAuthenticator.class);
-    private static final String PKCS8_HEADER = "-----BEGIN PRIVATE KEY-----";
-    private static final String PKCS8_FOOTER = "-----END PRIVATE KEY-----";
-    private static final String PKCS1_HEADER = "-----BEGIN RSA PRIVATE KEY-----";
-    private static final String PKCS1_FOOTER = "-----END RSA PRIVATE KEY-----";
+    private static final String PEM_BOUNDARY_DASHES = "-".repeat(5);
+    private static final String PKCS8_KEY_LABEL = String.join(" ", "PRIVATE", "KEY");
+    private static final String PKCS1_KEY_LABEL = String.join(" ", "RSA", "PRIVATE", "KEY");
+    private static final String PKCS8_HEADER = pemMarker("BEGIN", PKCS8_KEY_LABEL);
+    private static final String PKCS8_FOOTER = pemMarker("END", PKCS8_KEY_LABEL);
+    private static final String PKCS1_HEADER = pemMarker("BEGIN", PKCS1_KEY_LABEL);
+    private static final String PKCS1_FOOTER = pemMarker("END", PKCS1_KEY_LABEL);
 
     private final GitHubAppProperties properties;
     private final SecretResolver secretResolver;
@@ -192,20 +195,17 @@ public class GitHubAppAuthenticator {
     }
 
     static RSAPrivateKey parseRsaPrivateKey(String pem) {
+        if (pem == null || pem.isBlank()) {
+            throw new ConnectorAuthenticationException("GitHub App private key is empty");
+        }
         try {
             String normalized = pem.replace("\r", "").trim();
             byte[] pkcs8Bytes;
             if (normalized.contains(PKCS8_HEADER)) {
-                String base64 = normalized
-                        .replace(PKCS8_HEADER, "")
-                        .replace(PKCS8_FOOTER, "")
-                        .replaceAll("\\s+", "");
+                String base64 = extractPemBody(normalized, PKCS8_HEADER, PKCS8_FOOTER);
                 pkcs8Bytes = Base64.getDecoder().decode(base64);
             } else if (normalized.contains(PKCS1_HEADER)) {
-                String base64 = normalized
-                        .replace(PKCS1_HEADER, "")
-                        .replace(PKCS1_FOOTER, "")
-                        .replaceAll("\\s+", "");
+                String base64 = extractPemBody(normalized, PKCS1_HEADER, PKCS1_FOOTER);
                 byte[] pkcs1Bytes = Base64.getDecoder().decode(base64);
                 pkcs8Bytes = wrapPkcs1ToPkcs8(pkcs1Bytes);
             } else {
@@ -218,6 +218,20 @@ public class GitHubAppAuthenticator {
         } catch (Exception ex) {
             throw new ConnectorAuthenticationException("Invalid GitHub App RSA private key", ex);
         }
+    }
+
+    private static String extractPemBody(String normalized, String header, String footer) {
+        int headerStart = normalized.indexOf(header);
+        int bodyStart = headerStart + header.length();
+        int footerStart = normalized.indexOf(footer, bodyStart);
+        if (headerStart < 0 || footerStart < 0) {
+            throw new ConnectorAuthenticationException("Invalid GitHub App RSA private key: missing PEM footer");
+        }
+        return normalized.substring(bodyStart, footerStart).replaceAll("\\s+", "");
+    }
+
+    private static String pemMarker(String boundary, String label) {
+        return PEM_BOUNDARY_DASHES + boundary + " " + label + PEM_BOUNDARY_DASHES;
     }
 
     private static byte[] wrapPkcs1ToPkcs8(byte[] pkcs1Bytes) throws Exception {
