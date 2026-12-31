@@ -8,13 +8,15 @@ public enum ScanJobStatus {
     QUEUED,
     RUNNING,
     COMPLETED,
+    PARTIAL_FAILURE,
     FAILED,
     CANCELLED;
 
     private static final Map<ScanJobStatus, Set<ScanJobStatus>> ALLOWED_TRANSITIONS = Map.of(
             QUEUED, EnumSet.of(RUNNING, FAILED, CANCELLED),
-            RUNNING, EnumSet.of(COMPLETED, FAILED, CANCELLED),
+            RUNNING, EnumSet.of(COMPLETED, PARTIAL_FAILURE, FAILED, CANCELLED),
             COMPLETED, EnumSet.noneOf(ScanJobStatus.class),
+            PARTIAL_FAILURE, EnumSet.of(QUEUED),
             FAILED, EnumSet.of(QUEUED),
             CANCELLED, EnumSet.noneOf(ScanJobStatus.class)
     );

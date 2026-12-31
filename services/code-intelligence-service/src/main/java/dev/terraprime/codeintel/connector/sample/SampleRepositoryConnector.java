@@ -13,8 +13,10 @@ import dev.terraprime.codeintel.connector.model.RemoteChangedFile;
 import dev.terraprime.codeintel.connector.model.RemoteCommitMetadata;
 import dev.terraprime.codeintel.connector.model.RemotePullRequestMetadata;
 import dev.terraprime.codeintel.connector.model.RemoteRepositoryMetadata;
+import dev.terraprime.codeintel.connector.model.RemoteSourceFile;
 import dev.terraprime.codeintel.connector.model.RepositoryAccessCheck;
 import dev.terraprime.codeintel.domain.RepositoryVisibility;
+import dev.terraprime.codeintel.extraction.SourceSanitizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -22,9 +24,12 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Deterministic local/CI {@link SourceControlConnector} backed by committed JSON fixtures.
@@ -36,11 +41,13 @@ import java.util.Map;
 public class SampleRepositoryConnector implements SourceControlConnector {
 
     private final SampleFixtureCatalog catalog;
+    private final ResourceLoader resourceLoader;
 
     public SampleRepositoryConnector(
             SampleConnectorProperties properties,
             ResourceLoader resourceLoader,
             ObjectMapper objectMapper) {
+        this.resourceLoader = resourceLoader;
         Resource resource = resourceLoader.getResource(properties.fixturePath());
         try (InputStream is = resource.getInputStream()) {
             this.catalog = objectMapper.readValue(is, SampleFixtureCatalog.class);
@@ -195,6 +202,43 @@ public class SampleRepositoryConnector implements SourceControlConnector {
         }
     }
 
+    @Override
+    public List<RemoteSourceFile> fetchSourceFiles(
+            InstallationConnectionContext context,
+            String owner,
+            String repositoryName,
+            String commitSha,
+            List<String> pathsFilter) {
+        FixtureRepository repo = findFixtureRepo(owner, repositoryName);
+        if (repo.sourceFiles() == null || repo.sourceFiles().isEmpty()) {
+            return List.of();
+        }
+        Set<String> filterSet = (pathsFilter == null || pathsFilter.isEmpty())
+                ? Set.of()
+                : Set.copyOf(pathsFilter);
+        List<RemoteSourceFile> loaded = new ArrayList<>();
+        for (String relativePath : repo.sourceFiles()) {
+            String cleanPath = SourceSanitizer.normalizeAndValidatePath(relativePath);
+            if (!filterSet.isEmpty() && !filterSet.contains(cleanPath)) {
+                continue;
+            }
+            String classpathLocation = "classpath:fixtures/sample-scm/repos/" + repo.name() + "/" + cleanPath;
+            Resource res = resourceLoader.getResource(classpathLocation);
+            if (!res.exists()) {
+                loaded.add(new RemoteSourceFile(cleanPath, "", 0L, "", true));
+                continue;
+            }
+            try (InputStream is = res.getInputStream()) {
+                String content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+                String blobSha = SourceSanitizer.sha256Hex(commitSha + ":" + cleanPath + ":" + content);
+                loaded.add(new RemoteSourceFile(cleanPath, blobSha, content.length(), content, false));
+            } catch (IOException ex) {
+                throw new IllegalStateException("Failed reading sample source fixture " + classpathLocation, ex);
+            }
+        }
+        return loaded;
+    }
+
     private FixtureRepository findFixtureRepo(String owner, String repositoryName) {
         String fullName = owner + "/" + repositoryName;
         return catalog.repositories().stream()
@@ -255,7 +299,8 @@ public class SampleRepositoryConnector implements SourceControlConnector {
             List<FixtureBranch> branches,
             List<FixtureCommit> commits,
             List<FixturePullRequest> pullRequests,
-            Map<String, List<FixtureChangedFile>> changedFilesByRange
+            Map<String, List<FixtureChangedFile>> changedFilesByRange,
+            List<String> sourceFiles
     ) {
     }
 

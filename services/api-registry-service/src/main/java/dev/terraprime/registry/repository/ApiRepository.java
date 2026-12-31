@@ -77,6 +77,44 @@ public class ApiRepository {
         return findById(tenantId, id).orElseThrow();
     }
 
+    public ApiRecord insertDiscovered(
+            UUID tenantId,
+            UUID serviceId,
+            UUID sourceRepositoryId,
+            String name,
+            String slug,
+            String description,
+            String ownerUserId,
+            String createdBy) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO registry.apis (
+                    id, tenant_id, service_id, name, slug, description, api_type,
+                    lifecycle_status, owner_team_id, owner_user_id, owner_contact,
+                    discovery_source, source_repository_id, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, 'REST', 'ACTIVE', NULL, ?, NULL, 'CODE_INTELLIGENCE', ?, ?)
+                """,
+                id,
+                tenantId,
+                serviceId,
+                name,
+                slug,
+                description,
+                ownerUserId,
+                sourceRepositoryId,
+                createdBy);
+        return findById(tenantId, id).orElseThrow();
+    }
+
+    public Optional<ApiRecord> findBySlug(UUID tenantId, String slug) {
+        List<ApiRecord> rows = jdbcTemplate.query(
+                BASE_SELECT + " WHERE a.tenant_id = ? AND a.slug = ?",
+                rowMapper,
+                tenantId,
+                slug);
+        return rows.stream().findFirst();
+    }
+
     public Optional<ApiRecord> findById(UUID tenantId, UUID apiId) {
         List<ApiRecord> rows = jdbcTemplate.query(
                 BASE_SELECT + " WHERE a.tenant_id = ? AND a.id = ?",

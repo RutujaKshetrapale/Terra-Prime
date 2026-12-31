@@ -14,17 +14,22 @@ import dev.terraprime.codeintel.connector.model.RemoteChangedFile;
 import dev.terraprime.codeintel.connector.model.RemoteCommitMetadata;
 import dev.terraprime.codeintel.connector.model.RemotePullRequestMetadata;
 import dev.terraprime.codeintel.connector.model.RemoteRepositoryMetadata;
+import dev.terraprime.codeintel.connector.model.RemoteSourceFile;
 import dev.terraprime.codeintel.domain.RepositoryVisibility;
+import dev.terraprime.codeintel.extraction.SourceSanitizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * HTTP client for GitHub REST API v3 (GitHub.com, GHEC, and cloud-reachable GHES).
@@ -245,6 +250,110 @@ public class GitHubRepositoryClient {
             }
         }
         return files;
+    }
+
+    public List<RemoteSourceFile> fetchSourceFiles(
+            String apiBaseUrl,
+            long externalInstallationId,
+            String owner,
+            String repositoryName,
+            String commitSha,
+            List<String> pathsFilter) {
+        String resolvedBase = resolveBaseUrl(apiBaseUrl);
+        ConnectorAuthContext auth = authenticator.getInstallationAccessToken(resolvedBase, externalInstallationId);
+        JsonNode treeRoot = executeGet(
+                resolvedBase,
+                "/repos/" + owner + "/" + repositoryName + "/git/trees/" + commitSha + "?recursive=1",
+                auth.accessToken(),
+                externalInstallationId,
+                true);
+        JsonNode treeEntries = treeRoot.path("tree");
+        if (!treeEntries.isArray()) {
+            return List.of();
+        }
+
+        List<String> terraIgnore = loadTerraIgnore(
+                resolvedBase, externalInstallationId, owner, repositoryName, treeEntries);
+        Set<String> filterSet = (pathsFilter == null || pathsFilter.isEmpty())
+                ? Set.of()
+                : Set.copyOf(pathsFilter);
+
+        List<RemoteSourceFile> results = new ArrayList<>();
+        int maxFiles = 500;
+        long maxFileBytes = 2L * 1024L * 1024L;
+
+        for (JsonNode entry : treeEntries) {
+            if (!"blob".equals(entry.path("type").asText(""))) {
+                continue;
+            }
+            String rawPath = entry.path("path").asText("");
+            String cleanPath;
+            try {
+                cleanPath = SourceSanitizer.normalizeAndValidatePath(rawPath);
+            } catch (IllegalArgumentException ex) {
+                continue;
+            }
+            if (!filterSet.isEmpty() && !filterSet.contains(cleanPath)) {
+                continue;
+            }
+            if (SourceSanitizer.isIgnoredPath(cleanPath, terraIgnore)
+                    || !SourceSanitizer.isCandidateSourceOrSpec(cleanPath)) {
+                continue;
+            }
+            long size = entry.path("size").asLong(0L);
+            if (size > maxFileBytes) {
+                continue;
+            }
+            String blobSha = entry.path("sha").asText("");
+            if (blobSha.isBlank()) {
+                continue;
+            }
+            ConnectorAuthContext blobAuth = authenticator.getInstallationAccessToken(resolvedBase, externalInstallationId);
+            JsonNode blobNode = executeGet(
+                    resolvedBase,
+                    "/repos/" + owner + "/" + repositoryName + "/git/blobs/" + blobSha,
+                    blobAuth.accessToken(),
+                    externalInstallationId,
+                    true);
+            String encoding = blobNode.path("encoding").asText("base64");
+            String rawContent = blobNode.path("content").asText("");
+            String decoded = "base64".equalsIgnoreCase(encoding)
+                    ? new String(Base64.getMimeDecoder().decode(rawContent), StandardCharsets.UTF_8)
+                    : rawContent;
+            results.add(new RemoteSourceFile(cleanPath, blobSha, size, decoded, false));
+            if (results.size() >= maxFiles) {
+                break;
+            }
+        }
+        return results;
+    }
+
+    private List<String> loadTerraIgnore(
+            String resolvedBase,
+            long externalInstallationId,
+            String owner,
+            String repositoryName,
+            JsonNode treeEntries) {
+        for (JsonNode entry : treeEntries) {
+            if (".terraignore".equals(entry.path("path").asText("")) && "blob".equals(entry.path("type").asText(""))) {
+                String sha = entry.path("sha").asText("");
+                if (sha.isBlank()) {
+                    return List.of();
+                }
+                ConnectorAuthContext auth = authenticator.getInstallationAccessToken(resolvedBase, externalInstallationId);
+                JsonNode blob = executeGet(
+                        resolvedBase,
+                        "/repos/" + owner + "/" + repositoryName + "/git/blobs/" + sha,
+                        auth.accessToken(),
+                        externalInstallationId,
+                        true);
+                String decoded = new String(
+                        Base64.getMimeDecoder().decode(blob.path("content").asText("")),
+                        StandardCharsets.UTF_8);
+                return List.of(decoded.split("\\R"));
+            }
+        }
+        return List.of();
     }
 
     private JsonNode executeGet(

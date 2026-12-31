@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Play, RefreshCw, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, ChevronDown, ChevronUp, FileCode2, Play, RefreshCw, RotateCcw } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import {
   cancelScanJob,
+  getScanExtractionDetails,
   listRepositories,
   listTenantScans,
   requestScanJob,
@@ -15,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type {
   RepositoryRecord,
   RepositoryScanJobRecord,
+  ScanExtractionDetailsResponse,
   ScanJobStatus,
   ScanType,
 } from "@/types/sourceControl";
@@ -33,6 +35,9 @@ export function ScanJobsPage() {
   const [requestedCommitSha, setRequestedCommitSha] = useState("");
   const [baseCommitSha, setBaseCommitSha] = useState("");
   const [creating, setCreating] = useState(false);
+  const [expandedScanId, setExpandedScanId] = useState<string | null>(null);
+  const [extractionByScanId, setExtractionByScanId] = useState<Record<string, ScanExtractionDetailsResponse>>({});
+  const [loadingExtractionId, setLoadingExtractionId] = useState<string | null>(null);
 
   const isOrgAdmin = user?.roles.includes("ORG_ADMIN") ?? false;
   const canMutate = isOrgAdmin || (user?.roles.includes("ENGINEER") ?? false);
@@ -108,6 +113,27 @@ export function ScanJobsPage() {
     }
   }
 
+  async function handleToggleExtraction(scanId: string) {
+    if (!activeTenant) return;
+    if (expandedScanId === scanId) {
+      setExpandedScanId(null);
+      return;
+    }
+    setExpandedScanId(scanId);
+    if (extractionByScanId[scanId]) {
+      return;
+    }
+    setLoadingExtractionId(scanId);
+    try {
+      const details = await getScanExtractionDetails(activeTenant.id, scanId);
+      setExtractionByScanId((prev) => ({ ...prev, [scanId]: details }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load extraction details");
+    } finally {
+      setLoadingExtractionId(null);
+    }
+  }
+
   if (!activeTenant) {
     return (
       <Card>
@@ -124,7 +150,7 @@ export function ScanJobsPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Scan Jobs</h2>
           <p className="text-sm text-muted-foreground">
-            Orchestrate FULL and INCREMENTAL scan preparation jobs via Pub/Sub. AST parsing and API extraction execute in Stage 5.
+            Orchestrate FULL and INCREMENTAL code extraction scans via Pub/Sub, incremental hash caching, and API Registry sync.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void fetchData()}>
@@ -245,6 +271,7 @@ export function ScanJobsPage() {
           <option value="QUEUED">QUEUED</option>
           <option value="RUNNING">RUNNING</option>
           <option value="COMPLETED">COMPLETED</option>
+          <option value="PARTIAL_FAILURE">PARTIAL_FAILURE</option>
           <option value="FAILED">FAILED</option>
           <option value="CANCELLED">CANCELLED</option>
         </select>
@@ -266,49 +293,180 @@ export function ScanJobsPage() {
               (isOrgAdmin || scan.requestedBy === user?.userId) &&
               (scan.status === "QUEUED" || scan.status === "RUNNING");
             const canRetry =
-              canMutate && scan.status === "FAILED" && scan.attemptCount < scan.maxAttempts;
+              canMutate &&
+              (scan.status === "FAILED" || scan.status === "PARTIAL_FAILURE") &&
+              scan.attemptCount < scan.maxAttempts;
+            const summary = scan.preparationSummary ?? {};
+            const isStage5 = summary.stage === "stage-5-extraction" || summary.filesScanned !== undefined;
+            const stages = (summary.stages as Record<string, string> | undefined) ?? undefined;
+            const isExpanded = expandedScanId === scan.id;
+            const extraction = extractionByScanId[scan.id];
 
             return (
               <Card key={scan.id}>
-                <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-                  <div className="space-y-1 text-xs">
-                    <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <Badge>{scan.scanType}</Badge>
-                      <Badge variant={scan.status === "COMPLETED" ? "default" : "secondary"}>
-                        {scan.status}
-                      </Badge>
-                      <code className="text-foreground">{scan.branch}</code>
-                      <span className="text-muted-foreground">
-                        Commit <code>{scan.requestedCommitSha.slice(0, 12)}</code>
-                        {scan.baseCommitSha ? ` (base ${scan.baseCommitSha.slice(0, 12)})` : ""}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground">
-                      Requested by {scan.requestedBy} · Attempts {scan.attemptCount}/{scan.maxAttempts} · Created{" "}
-                      {new Date(scan.createdAt).toLocaleString()}
-                      {scan.completedAt ? ` · Completed ${new Date(scan.completedAt).toLocaleString()}` : ""}
-                    </p>
-                    {scan.preparationSummary && scan.preparationSummary.stage === "stage-4-preparation-only" && (
-                      <p className="text-emerald-300">
-                        Stage 4 preparation complete (AST parsing deferred to Stage 5).
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <Badge>{scan.scanType}</Badge>
+                        <Badge
+                          variant={
+                            scan.status === "COMPLETED"
+                              ? "default"
+                              : scan.status === "FAILED"
+                                ? "destructive"
+                                : "secondary"
+                          }
+                        >
+                          {scan.status}
+                        </Badge>
+                        <code className="text-foreground">{scan.branch}</code>
+                        <span className="text-muted-foreground">
+                          Commit <code>{scan.requestedCommitSha.slice(0, 12)}</code>
+                          {scan.baseCommitSha ? ` (base ${scan.baseCommitSha.slice(0, 12)})` : ""}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground">
+                        Requested by {scan.requestedBy} · Attempts {scan.attemptCount}/{scan.maxAttempts} · Created{" "}
+                        {new Date(scan.createdAt).toLocaleString()}
+                        {scan.completedAt ? ` · Completed ${new Date(scan.completedAt).toLocaleString()}` : ""}
                       </p>
-                    )}
-                    {scan.failureReason && <p className="text-red-300">Reason: {scan.failureReason}</p>}
+                      {summary.stage === "stage-4-preparation-only" && (
+                        <p className="text-emerald-300">
+                          Stage 4 preparation complete (AST parsing deferred to Stage 5).
+                        </p>
+                      )}
+                      {isStage5 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <span className="rounded bg-secondary px-2 py-0.5 text-foreground">
+                            Files Scanned: {String(summary.filesScanned ?? 0)}
+                          </span>
+                          <span className="rounded bg-secondary px-2 py-0.5 text-muted-foreground">
+                            Skipped (Cached): {String(summary.filesSkipped ?? 0)}
+                          </span>
+                          <span className="rounded bg-secondary px-2 py-0.5 text-emerald-300">
+                            APIs Discovered: {String(summary.endpointsDiscovered ?? 0)}
+                          </span>
+                          <span className="rounded bg-secondary px-2 py-0.5 text-sky-300">
+                            Call Sites: {String(summary.callSitesDiscovered ?? 0)}
+                          </span>
+                          {Number(summary.filesUnsupported ?? 0) > 0 && (
+                            <span className="rounded bg-secondary px-2 py-0.5 text-amber-300">
+                              Unsupported: {String(summary.filesUnsupported)}
+                            </span>
+                          )}
+                          {Number(summary.warningCount ?? 0) > 0 && (
+                            <span className="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
+                              Warnings: {String(summary.warningCount)}
+                            </span>
+                          )}
+                          {Number(summary.filesFailed ?? 0) > 0 && (
+                            <span className="rounded bg-red-500/15 px-2 py-0.5 text-red-300">
+                              Failed Files: {String(summary.filesFailed)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {stages && (
+                        <p className="text-muted-foreground">
+                          Stages: Discovery ({stages.discovery ?? "—"}) → Extraction ({stages.extraction ?? "—"}) → Registry Sync ({stages.registrySync ?? "—"})
+                        </p>
+                      )}
+                      {scan.failureReason && <p className="text-red-300">Reason: {scan.failureReason}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(scan.status === "COMPLETED" || scan.status === "PARTIAL_FAILURE" || scan.status === "FAILED") && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleToggleExtraction(scan.id)}
+                        >
+                          <FileCode2 className="mr-1.5 h-3.5 w-3.5" />
+                          {isExpanded ? "Hide Details" : "Extraction Details"}
+                          {isExpanded ? <ChevronUp className="ml-1 h-3.5 w-3.5" /> : <ChevronDown className="ml-1 h-3.5 w-3.5" />}
+                        </Button>
+                      )}
+                      {canRetry && (
+                        <Button size="sm" variant="outline" onClick={() => void handleRetry(scan)}>
+                          <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                          Retry
+                        </Button>
+                      )}
+                      {canCancel && (
+                        <Button size="sm" variant="destructive" onClick={() => void handleCancel(scan)}>
+                          <Ban className="mr-1.5 h-3.5 w-3.5" />
+                          Cancel
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    {canRetry && (
-                      <Button size="sm" variant="outline" onClick={() => void handleRetry(scan)}>
-                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                        Retry
-                      </Button>
-                    )}
-                    {canCancel && (
-                      <Button size="sm" variant="destructive" onClick={() => void handleCancel(scan)}>
-                        <Ban className="mr-1.5 h-3.5 w-3.5" />
-                        Cancel
-                      </Button>
-                    )}
-                  </div>
+
+                  {isExpanded && (
+                    <div className="space-y-3 border-t border-border pt-3 text-xs">
+                      {loadingExtractionId === scan.id ? (
+                        <p className="text-muted-foreground">Loading extraction details...</p>
+                      ) : !extraction ? (
+                        <p className="text-muted-foreground">No extraction payload recorded for this scan job.</p>
+                      ) : (
+                        <>
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <div className="space-y-1.5">
+                              <p className="font-medium text-foreground">
+                                Extracted Endpoints &amp; Call Sites ({extraction.symbols.filter((s) => s.symbolKind === "ENDPOINT" || s.symbolKind === "CONSUMER_CALL_SITE").length})
+                              </p>
+                              <div className="max-h-48 space-y-1 overflow-y-auto">
+                                {extraction.symbols
+                                  .filter((s) => s.symbolKind === "ENDPOINT" || s.symbolKind === "CONSUMER_CALL_SITE")
+                                  .map((sym) => (
+                                    <div key={sym.id} className="rounded border border-border p-2">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <Badge variant="outline">{sym.symbolKind}</Badge>
+                                        {sym.httpMethod && <Badge>{sym.httpMethod}</Badge>}
+                                        <code className="text-foreground">{sym.routeTemplate || sym.symbolName}</code>
+                                        <Badge variant="secondary">{sym.confidence}</Badge>
+                                      </div>
+                                      <p className="mt-1 text-muted-foreground">
+                                        <code>{sym.filePath}:{sym.lineNumber}</code> · {sym.parserName}
+                                      </p>
+                                    </div>
+                                  ))}
+                                {extraction.symbols.filter((s) => s.symbolKind === "ENDPOINT" || s.symbolKind === "CONSUMER_CALL_SITE").length === 0 && (
+                                  <p className="text-muted-foreground">No endpoints or outbound call sites extracted.</p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <p className="flex items-center gap-1 font-medium text-foreground">
+                                <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                                Warnings &amp; File Statuses ({extraction.fileHashes.length} cached files)
+                              </p>
+                              <div className="max-h-48 space-y-1 overflow-y-auto">
+                                {extraction.symbols
+                                  .filter((s) => s.symbolKind === "WARNING")
+                                  .map((warn) => (
+                                    <div key={warn.id} className="rounded border border-amber-500/30 bg-amber-500/10 p-2 text-amber-200">
+                                      <p className="font-medium">
+                                        {warn.symbolName} · <code>{warn.filePath}:{warn.lineNumber}</code>
+                                      </p>
+                                      <p>{String(warn.metadata?.message ?? "")}</p>
+                                    </div>
+                                  ))}
+                                {extraction.fileHashes.map((fh) => (
+                                  <div key={fh.id} className="flex items-center justify-between rounded border border-border px-2 py-1">
+                                    <code className="truncate text-foreground">{fh.filePath}</code>
+                                    <Badge variant={fh.parseStatus === "FAILED" ? "destructive" : "secondary"}>
+                                      {fh.parseStatus}
+                                    </Badge>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             );

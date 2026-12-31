@@ -8,6 +8,7 @@ import dev.terraprime.codeintel.connector.model.RemoteChangedFile;
 import dev.terraprime.codeintel.connector.model.RemoteCommitMetadata;
 import dev.terraprime.codeintel.connector.model.RemotePullRequestMetadata;
 import dev.terraprime.codeintel.connector.model.RemoteRepositoryMetadata;
+import dev.terraprime.codeintel.connector.model.RemoteSourceFile;
 import dev.terraprime.codeintel.connector.model.RepositoryAccessCheck;
 
 import java.util.List;
@@ -69,4 +70,13 @@ public interface SourceControlConnector {
             InstallationConnectionContext context,
             String owner,
             String repositoryName);
+
+    default List<RemoteSourceFile> fetchSourceFiles(
+            InstallationConnectionContext context,
+            String owner,
+            String repositoryName,
+            String commitSha,
+            List<String> pathsFilter) {
+        return List.of();
+    }
 }

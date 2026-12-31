@@ -627,6 +627,40 @@ paths:
       responses:
         "200":
           description: Scan job re-queued
+  /api/v1/scans/{scanId}/extraction:
+    get:
+      operationId: getScanExtractionDetails
+      summary: Retrieve Stage 5 extraction metrics, file hash statuses, warnings, and discovered symbols for a scan job
+      tags: [Scans]
+      parameters:
+        - name: scanId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Extraction summary and extracted symbols
+  /api/v1/repositories/{repositoryId}/symbols:
+    get:
+      operationId: listRepositoryExtractedSymbols
+      summary: List extracted endpoints, DTO schemas, consumer call sites, and warnings for a connected repository
+      tags: [Repositories]
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Paged extracted symbols
+  /api/v1/registry/discovered-apis:
+    post:
+      operationId: syncDiscoveredApis
+      summary: Synchronize deterministically extracted API contracts into canonical OpenAPI 3.1 IR
+      tags: [Registry]
+      responses:
+        "200":
+          description: Synchronized API version and duplicate candidate report
 components:
   schemas:
     ProblemDetail:

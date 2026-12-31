@@ -12,6 +12,7 @@ import dev.terraprime.codeintel.connector.model.RemoteChangedFile;
 import dev.terraprime.codeintel.connector.model.RemoteCommitMetadata;
 import dev.terraprime.codeintel.connector.model.RemotePullRequestMetadata;
 import dev.terraprime.codeintel.connector.model.RemoteRepositoryMetadata;
+import dev.terraprime.codeintel.connector.model.RemoteSourceFile;
 import dev.terraprime.codeintel.connector.model.RepositoryAccessCheck;
 import org.springframework.stereotype.Component;
 
@@ -127,5 +128,17 @@ public class GitHubSourceControlConnector implements SourceControlConnector {
         } catch (ConnectorAccessRevokedException | ConnectorNotFoundException ex) {
             return new RepositoryAccessCheck(false, true, ex.getMessage(), null);
         }
+    }
+
+    @Override
+    public List<RemoteSourceFile> fetchSourceFiles(
+            InstallationConnectionContext context,
+            String owner,
+            String repositoryName,
+            String commitSha,
+            List<String> pathsFilter) {
+        return repositoryClient.fetchSourceFiles(
+                context.apiBaseUrl(), context.externalInstallationId(),
+                owner, repositoryName, commitSha, pathsFilter);
     }
 }

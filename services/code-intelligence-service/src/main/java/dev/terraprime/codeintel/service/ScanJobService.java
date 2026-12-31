@@ -8,19 +8,26 @@ import dev.terraprime.codeintel.connector.model.RemoteBranchMetadata;
 import dev.terraprime.codeintel.connector.model.RemoteChangedFile;
 import dev.terraprime.codeintel.connector.model.RemoteCommitMetadata;
 import dev.terraprime.codeintel.connector.model.RemotePullRequestMetadata;
+import dev.terraprime.codeintel.domain.ExtractedSymbolRecord;
 import dev.terraprime.codeintel.domain.GitHubInstallationRecord;
 import dev.terraprime.codeintel.domain.RepositoryConnectionStatus;
 import dev.terraprime.codeintel.domain.RepositoryRecord;
 import dev.terraprime.codeintel.domain.RepositoryScanJobRecord;
+import dev.terraprime.codeintel.domain.ScanFileHashRecord;
 import dev.terraprime.codeintel.domain.ScanJobStatus;
 import dev.terraprime.codeintel.domain.ScanType;
+import dev.terraprime.codeintel.extraction.model.SourceLanguage;
+import dev.terraprime.codeintel.extraction.model.SymbolKind;
 import dev.terraprime.codeintel.repository.CodeIntelOutboxRepository;
+import dev.terraprime.codeintel.repository.ExtractedSymbolRepository;
 import dev.terraprime.codeintel.repository.GitHubInstallationRepository;
 import dev.terraprime.codeintel.repository.RepositoryCatalogRepository;
 import dev.terraprime.codeintel.repository.RepositoryScanJobRepository;
+import dev.terraprime.codeintel.repository.ScanFileHashRepository;
 import dev.terraprime.codeintel.security.CodeIntelAuthorizationService;
 import dev.terraprime.codeintel.web.dto.CreateScanJobRequest;
 import dev.terraprime.codeintel.web.dto.PagedResponse;
+import dev.terraprime.codeintel.web.dto.ScanExtractionDetailsResponse;
 import dev.terraprime.common.security.ActorPrincipal;
 import dev.terraprime.common.tenant.TenantJdbcExecutor;
 import org.springframework.http.HttpStatus;
@@ -45,6 +52,8 @@ public class ScanJobService {
     private final CodeIntelOutboxRepository outboxRepository;
     private final CodeIntelAuthorizationService authorizationService;
     private final SourceControlConnectorRegistry connectorRegistry;
+    private final ScanFileHashRepository fileHashRepository;
+    private final ExtractedSymbolRepository symbolRepository;
 
     public ScanJobService(
             TenantJdbcExecutor tenantJdbcExecutor,
@@ -53,7 +62,9 @@ public class ScanJobService {
             GitHubInstallationRepository installationRepository,
             CodeIntelOutboxRepository outboxRepository,
             CodeIntelAuthorizationService authorizationService,
-            SourceControlConnectorRegistry connectorRegistry) {
+            SourceControlConnectorRegistry connectorRegistry,
+            ScanFileHashRepository fileHashRepository,
+            ExtractedSymbolRepository symbolRepository) {
         this.tenantJdbcExecutor = tenantJdbcExecutor;
         this.scanJobRepository = scanJobRepository;
         this.repositoryCatalogRepository = repositoryCatalogRepository;
@@ -61,6 +72,8 @@ public class ScanJobService {
         this.outboxRepository = outboxRepository;
         this.authorizationService = authorizationService;
         this.connectorRegistry = connectorRegistry;
+        this.fileHashRepository = fileHashRepository;
+        this.symbolRepository = symbolRepository;
     }
 
     public RepositoryScanJobRecord requestScan(
@@ -289,8 +302,9 @@ public class ScanJobService {
         String action = pair.scan().scanType() == ScanType.FULL ? "scm:scan:full" : "scm:scan:incremental";
         authorizationService.authorize(actor, bearerToken, tenantId, action, buildRepoResourceAttrs(pair.repo()), correlationId);
 
-        if (pair.scan().status() != ScanJobStatus.FAILED) {
-            throw new IllegalStateException("Only FAILED scan jobs can be retried.");
+        if (pair.scan().status() != ScanJobStatus.FAILED
+                && pair.scan().status() != ScanJobStatus.PARTIAL_FAILURE) {
+            throw new IllegalStateException("Only FAILED or PARTIAL_FAILURE scan jobs can be retried.");
         }
         if (pair.scan().attemptCount() >= pair.scan().maxAttempts()) {
             throw new IllegalStateException("Scan job has exhausted maximum retry attempts (" + pair.scan().maxAttempts() + ").");
@@ -320,6 +334,60 @@ public class ScanJobService {
                 "SCAN_JOB_RETRIED", "SCAN_JOB", requeued.id().toString(),
                 Map.of("attemptCount", requeued.attemptCount()));
         return requeued;
+    }
+
+    public ScanExtractionDetailsResponse getScanExtractionDetails(
+            ActorPrincipal actor,
+            String bearerToken,
+            UUID tenantId,
+            UUID scanId,
+            String correlationId) {
+
+        ScanAndRepo pair = tenantJdbcExecutor.executeInTenant(tenantId, actor.userId(), () -> {
+            RepositoryScanJobRecord scan = scanJobRepository.findById(tenantId, scanId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Scan job not found"));
+            RepositoryRecord repo = repositoryCatalogRepository.findById(tenantId, scan.repositoryId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Repository not found"));
+            return new ScanAndRepo(scan, repo);
+        });
+
+        Map<String, Object> attrs = buildRepoResourceAttrs(pair.repo());
+        attrs.put("resource_id", pair.scan().id().toString());
+        authorizationService.authorize(actor, bearerToken, tenantId, "scm:scan:read", attrs, correlationId);
+
+        return tenantJdbcExecutor.executeInTenant(tenantId, actor.userId(), () -> {
+            List<ScanFileHashRecord> hashes = fileHashRepository.findByRepository(tenantId, pair.repo().id());
+            List<ExtractedSymbolRecord> symbols = symbolRepository.findByScanJob(tenantId, scanId);
+            return new ScanExtractionDetailsResponse(pair.scan(), hashes, symbols);
+        });
+    }
+
+    public PagedResponse<ExtractedSymbolRecord> listRepositorySymbols(
+            ActorPrincipal actor,
+            String bearerToken,
+            UUID tenantId,
+            UUID repositoryId,
+            SymbolKind symbolKind,
+            SourceLanguage language,
+            UUID scanJobId,
+            int page,
+            int size,
+            String correlationId) {
+
+        RepositoryRecord repo = tenantJdbcExecutor.executeInTenant(tenantId, actor.userId(), () ->
+                repositoryCatalogRepository.findById(tenantId, repositoryId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Repository not found")));
+
+        authorizationService.authorize(actor, bearerToken, tenantId, "scm:repository:read",
+                buildRepoResourceAttrs(repo), correlationId);
+
+        return tenantJdbcExecutor.executeInTenant(tenantId, actor.userId(), () -> {
+            List<ExtractedSymbolRecord> items = symbolRepository.findByRepository(
+                    tenantId, repositoryId, symbolKind, language, scanJobId, page, size);
+            long total = symbolRepository.countByRepository(
+                    tenantId, repositoryId, symbolKind, language, scanJobId);
+            return PagedResponse.of(items, page, size, total);
+        });
     }
 
     private ResolvedScanInputs resolveAndValidateScanInputs(

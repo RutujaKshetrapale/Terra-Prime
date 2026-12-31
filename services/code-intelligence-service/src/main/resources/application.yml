@@ -54,6 +54,19 @@ app:
       outbox-poll-ms: 500
       consumer-poll-ms: 500
       auto-create-resources: true
+    worker:
+      mode: ${CODEINTEL_WORKER_MODE:auto}
+      base-url: ${CODEINTEL_WORKER_URL:http://localhost:8090}
+      python-executable: ${CODEINTEL_WORKER_PYTHON:python}
+      worker-directory: ${CODEINTEL_WORKER_DIR:workers/polyglot-parser-worker}
+      max-files: 500
+      max-file-bytes: 2097152
+      max-total-bytes: 20971520
+      timeout-seconds: 30
+    registry:
+      sync-enabled: ${CODEINTEL_REGISTRY_SYNC_ENABLED:true}
+      base-url: ${API_REGISTRY_URL:http://localhost:8082}
+      internal-sync-token: ${REGISTRY_INTERNAL_SYNC_TOKEN:local-dev-internal-sync-token-placeholder}
 
 springdoc:
   api-docs:

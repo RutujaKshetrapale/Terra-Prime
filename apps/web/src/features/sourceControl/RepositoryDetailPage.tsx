@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, GitBranch, GitCommit, Play, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Code2, GitBranch, GitCommit, Play, RefreshCw, Trash2 } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import {
   disconnectRepository,
   getRepositoryDetail,
   listRepositoryScans,
+  listRepositorySymbols,
   requestScanJob,
   syncRepository,
 } from "@/lib/sourceControlApi";
@@ -14,9 +15,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type {
+  ExtractedSymbolRecord,
   RepositoryDetailResponse,
   RepositoryScanJobRecord,
   ScanType,
+  SymbolKind,
 } from "@/types/sourceControl";
 
 export function RepositoryDetailPage() {
@@ -26,6 +29,8 @@ export function RepositoryDetailPage() {
 
   const [detail, setDetail] = useState<RepositoryDetailResponse | null>(null);
   const [scans, setScans] = useState<RepositoryScanJobRecord[]>([]);
+  const [symbols, setSymbols] = useState<ExtractedSymbolRecord[]>([]);
+  const [symbolFilter, setSymbolFilter] = useState<SymbolKind | "">("");
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +51,18 @@ export function RepositoryDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [repoDetail, scanPage] = await Promise.all([
+      const [repoDetail, scanPage, symbolPage] = await Promise.all([
         getRepositoryDetail(activeTenant.id, repositoryId),
         listRepositoryScans(activeTenant.id, repositoryId, 0, 20),
+        listRepositorySymbols(activeTenant.id, repositoryId, {
+          symbolKind: symbolFilter,
+          page: 0,
+          size: 50,
+        }).catch(() => ({ items: [], page: 0, size: 50, totalElements: 0, totalPages: 0 })),
       ]);
       setDetail(repoDetail);
       setScans(scanPage.items);
+      setSymbols(symbolPage.items);
       if (!branch) {
         setBranch(repoDetail.repository.defaultBranch);
       }
@@ -63,7 +74,7 @@ export function RepositoryDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTenant, repositoryId, branch, requestedCommitSha]);
+  }, [activeTenant, repositoryId, branch, requestedCommitSha, symbolFilter]);
 
   useEffect(() => {
     void loadAll();
@@ -181,7 +192,7 @@ export function RepositoryDetailPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Play className="h-4 w-4 text-primary" />
-              Initiate Scan Job (Stage 4 Preparation)
+              Initiate Code Intelligence Scan (Stage 5 Extraction)
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -301,6 +312,55 @@ export function RepositoryDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Code2 className="h-4 w-4 text-primary" />
+            Extracted APIs, DTOs &amp; Consumer Call Sites ({symbols.length})
+          </CardTitle>
+          <select
+            aria-label="Filter extracted symbols"
+            value={symbolFilter}
+            onChange={(e) => setSymbolFilter(e.target.value as SymbolKind | "")}
+            className="rounded-md border border-border bg-background px-2.5 py-1 text-xs"
+          >
+            <option value="">All Symbols</option>
+            <option value="ENDPOINT">Endpoints</option>
+            <option value="DTO_SCHEMA">DTO Schemas</option>
+            <option value="CONSUMER_CALL_SITE">Consumer Call Sites</option>
+            <option value="WARNING">Warnings</option>
+          </select>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {symbols.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No extracted symbols yet. Queue a FULL or INCREMENTAL scan above to extract endpoints, DTOs, and call sites.
+            </p>
+          ) : (
+            symbols.map((sym) => (
+              <div key={sym.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-2.5 text-xs">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{sym.symbolKind}</Badge>
+                    <Badge variant="secondary">{sym.language}</Badge>
+                    {sym.httpMethod && <Badge>{sym.httpMethod}</Badge>}
+                    <code className="font-medium text-foreground">{sym.routeTemplate || sym.symbolName}</code>
+                  </div>
+                  <p className="text-muted-foreground">
+                    <code>{sym.filePath}:{sym.lineNumber}</code>
+                    {sym.controllerOrRouter ? ` · ${sym.controllerOrRouter}` : ""}
+                    {sym.metadata?.message ? ` · ${String(sym.metadata.message)}` : ""}
+                  </p>
+                </div>
+                <Badge variant={sym.confidence === "HIGH" ? "default" : "secondary"}>
+                  {sym.confidence} ({sym.confidenceScore})
+                </Badge>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

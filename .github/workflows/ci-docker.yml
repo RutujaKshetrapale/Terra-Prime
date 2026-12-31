@@ -8,6 +8,7 @@ on:
       - "services/**/Dockerfile"
       - "ai/**/Dockerfile"
       - "apps/web/Dockerfile"
+      - "workers/**/Dockerfile"
       - ".github/workflows/ci-docker.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "services/**/Dockerfile"
       - "ai/**/Dockerfile"
       - "apps/web/Dockerfile"
+      - "workers/**/Dockerfile"
       - ".github/workflows/ci-docker.yml"
 
 jobs:
@@ -24,8 +26,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Docker Compose syntax
         run: docker compose -f infra/docker/docker-compose.yml config -q
-      - name: Build Python AI Orchestrator image
-        run: docker build -t terra-prime/ai-orchestrator:ci ai/ai-orchestrator-service
+      - name: Build Python AI Orchestrator & Polyglot Parser Worker images
+        run: |
+          docker build -t terra-prime/ai-orchestrator:ci ai/ai-orchestrator-service
+          docker build -t terra-prime/polyglot-parser-worker:ci workers/polyglot-parser-worker
       - name: Build Frontend Web image
         run: docker build -t terra-prime/web:ci apps/web
       - name: Build API Gateway, Platform Core, API Registry & Code Intelligence images

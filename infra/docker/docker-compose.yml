@@ -200,6 +200,7 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-terra-prime-local}
       OPA_URL: http://opa:8181
       REGISTRY_MAX_SPEC_BYTES: ${REGISTRY_MAX_SPEC_BYTES:-2097152}
+      REGISTRY_INTERNAL_SYNC_TOKEN: ${REGISTRY_INTERNAL_SYNC_TOKEN:-local-dev-internal-sync-token-placeholder}
     ports:
       - "${API_REGISTRY_PORT:-8082}:8082"
     depends_on:
@@ -245,6 +246,13 @@ services:
       GITHUB_API_BASE_URL: ${GITHUB_API_BASE_URL:-https://api.github.com}
       GITHUB_WEB_BASE_URL: ${GITHUB_WEB_BASE_URL:-https://github.com}
       GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-http://localhost:5173/source-control/github/callback}
+      CODEINTEL_WORKER_MODE: ${CODEINTEL_WORKER_MODE:-http}
+      CODEINTEL_WORKER_URL: http://polyglot-parser-worker:8090
+      API_REGISTRY_URL: http://api-registry-service:8082
+      REGISTRY_INTERNAL_SYNC_TOKEN: ${REGISTRY_INTERNAL_SYNC_TOKEN:-local-dev-internal-sync-token-placeholder}
+    networks:
+      - default
+      - worker-isolated
     ports:
       - "${CODE_INTELLIGENCE_PORT:-8083}:8083"
     depends_on:
@@ -258,6 +266,31 @@ services:
         condition: service_healthy
       platform-core-service:
         condition: service_started
+      polyglot-parser-worker:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
+  polyglot-parser-worker:
+    profiles: ["apps"]
+    build:
+      context: ../../workers/polyglot-parser-worker
+    environment:
+      WORKER_DISABLE_OUTBOUND_SOCKETS: "true"
+    networks:
+      - worker-isolated
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     security_opt:
       - no-new-privileges:true
 
@@ -306,3 +339,7 @@ services:
 volumes:
   pg_data:
   neo4j_data:
+
+networks:
+  worker-isolated:
+    internal: true

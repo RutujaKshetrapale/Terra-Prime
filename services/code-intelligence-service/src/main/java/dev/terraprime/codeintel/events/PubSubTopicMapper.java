@@ -17,7 +17,8 @@ public final class PubSubTopicMapper {
             case "GitHubInstallationConnected", "GitHubInstallationDisconnected" -> TOPIC_INSTALLATION;
             case "RepositoryConnected", "RepositoryUpdated", "RepositoryDisconnected" -> TOPIC_REPOSITORY;
             case "RepositoryScanRequested" -> TOPIC_SCAN_CMD;
-            case "RepositoryScanStarted", "RepositoryScanCompleted", "RepositoryScanFailed" -> TOPIC_SCAN_EVT;
+            case "RepositoryScanStarted", "RepositoryScanCompleted", "RepositoryScanFailed",
+                    "ExtractionStarted", "ExtractionCompleted", "ExtractionFailed" -> TOPIC_SCAN_EVT;
             default -> TOPIC_SCAN_EVT;
         };
     }

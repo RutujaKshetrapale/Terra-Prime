@@ -36,6 +36,7 @@ app:
     base-url: ${PLATFORM_CORE_URL:http://localhost:8081}
   registry:
     max-spec-bytes: ${REGISTRY_MAX_SPEC_BYTES:2097152}
+    internal-sync-token: ${REGISTRY_INTERNAL_SYNC_TOKEN:local-dev-internal-sync-token-placeholder}
     cache:
       enabled: ${REGISTRY_CACHE_ENABLED:true}
       ttl-seconds: ${REGISTRY_CACHE_TTL_SECONDS:300}

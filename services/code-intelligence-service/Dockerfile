@@ -10,8 +10,8 @@ COPY services/dependency-graph-service/pom.xml ./services/dependency-graph-servi
 COPY services/release-governance-service/pom.xml ./services/release-governance-service/pom.xml
 RUN mvn -B -pl services/code-intelligence-service -am package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S terraprime && adduser -S terraprime -G terraprime
+FROM eclipse-temurin:21-jre
+RUN groupadd --system terraprime && useradd --system --gid terraprime terraprime
 WORKDIR /app
 COPY --from=build /workspace/services/code-intelligence-service/target/*.jar app.jar
 USER terraprime

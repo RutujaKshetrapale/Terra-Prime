@@ -38,6 +38,7 @@ class CodeIntelPostgresRlsAndOpaIntegrationTest {
     private static final UUID TENANT_B = UUID.randomUUID();
     private static CodeIntelIntegrationSuiteSupport.PlatformStubServer platformStub;
     private static CodeIntelIntegrationSuiteSupport.GitHubApiStub githubStub;
+    private static CodeIntelIntegrationSuiteSupport.RegistryStubServer registryStub;
     private static String githubPrivateKeyPem;
 
     @Container
@@ -82,6 +83,7 @@ class CodeIntelPostgresRlsAndOpaIntegrationTest {
         ObjectMapper om = new ObjectMapper();
         platformStub = CodeIntelIntegrationSuiteSupport.startPlatformStub(TENANT_A, TENANT_B, om);
         githubStub = CodeIntelIntegrationSuiteSupport.startGitHubStub(om);
+        registryStub = CodeIntelIntegrationSuiteSupport.startRegistryStub(om);
         KeyPair kp = CodeIntelIntegrationSuiteSupport.generateRsaKeyPair();
         githubPrivateKeyPem = CodeIntelIntegrationSuiteSupport.toPkcs8Pem(kp);
     }
@@ -93,6 +95,9 @@ class CodeIntelPostgresRlsAndOpaIntegrationTest {
         }
         if (githubStub != null) {
             githubStub.close();
+        }
+        if (registryStub != null) {
+            registryStub.close();
         }
     }
 
@@ -119,6 +124,9 @@ class CodeIntelPostgresRlsAndOpaIntegrationTest {
                 () -> pubsub.getHost() + ":" + pubsub.getMappedPort(8085));
         registry.add("app.codeintel.pubsub.outbox-poll-ms", () -> "60000");
         registry.add("app.codeintel.pubsub.consumer-poll-ms", () -> "60000");
+        registry.add("app.codeintel.registry.sync-enabled", () -> "true");
+        registry.add("app.codeintel.registry.base-url",
+                () -> "http://localhost:" + registryStub.server().getAddress().getPort());
     }
 
     @TestConfiguration

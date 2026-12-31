@@ -98,7 +98,13 @@
             "deletions": 10
           }
         ]
-      }
+      },
+      "sourceFiles": [
+        "src/main/java/com/acme/payments/PaymentDtos.java",
+        "src/main/java/com/acme/payments/PaymentController.java",
+        "src/main/java/com/acme/payments/PortalViewController.java",
+        "openapi/payments-v1.yaml"
+      ]
     },
     {
       "externalRepositoryId": 9001002,
@@ -158,7 +164,11 @@
             "deletions": 1
           }
         ]
-      }
+      },
+      "sourceFiles": [
+        "app/routers/invoices.py",
+        "app/clients/payments_client.py"
+      ]
     },
     {
       "externalRepositoryId": 9001003,
@@ -189,7 +199,11 @@
         }
       ],
       "pullRequests": [],
-      "changedFilesByRange": {}
+      "changedFilesByRange": {},
+      "sourceFiles": [
+        "src/checkout.dto.ts",
+        "src/checkout.controller.ts"
+      ]
     }
   ]
 }

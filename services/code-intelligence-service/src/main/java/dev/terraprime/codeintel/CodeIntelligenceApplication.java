@@ -1,7 +1,9 @@
 package dev.terraprime.codeintel;
 
+import dev.terraprime.codeintel.config.ExtractionWorkerProperties;
 import dev.terraprime.codeintel.config.GitHubAppProperties;
 import dev.terraprime.codeintel.config.PubSubProperties;
+import dev.terraprime.codeintel.config.RegistrySyncProperties;
 import dev.terraprime.codeintel.config.SampleConnectorProperties;
 import dev.terraprime.common.openapi.OpenApiCommonSupport;
 import dev.terraprime.common.security.BaseServiceSecurityConfig;
@@ -34,7 +36,9 @@ import java.util.TimeZone;
 @EnableConfigurationProperties({
         GitHubAppProperties.class,
         PubSubProperties.class,
-        SampleConnectorProperties.class
+        SampleConnectorProperties.class,
+        ExtractionWorkerProperties.class,
+        RegistrySyncProperties.class
 })
 @Import({CorrelationIdFilter.class, GlobalProblemExceptionHandler.class})
 public class CodeIntelligenceApplication extends BaseServiceSecurityConfig {
@@ -71,7 +75,7 @@ public class CodeIntelligenceApplication extends BaseServiceSecurityConfig {
     public OpenAPI codeIntelOpenApi() {
         return OpenApiCommonSupport.createOpenApi(
                 "TERRA PRIME Code Intelligence Service",
-                "Stage 4 GitHub App integration, source-control discovery, HMAC-verified webhooks, and scan job orchestration.");
+                "Stage 5 GitHub App integration, polyglot AST/API extraction, incremental scanning, and registry sync.");
     }
 
     @Bean

@@ -56,6 +56,59 @@ public class ServiceRepository {
         return findById(tenantId, id).orElseThrow();
     }
 
+    public ServiceRecord insertDiscovered(
+            UUID tenantId,
+            UUID repositoryId,
+            String primaryLanguage,
+            String name,
+            String slug,
+            String description,
+            String ownerUserId,
+            String createdBy) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO registry.services (
+                    id, tenant_id, name, slug, description, owner_team_id,
+                    owner_user_id, owner_contact, criticality_tier, lifecycle_status,
+                    repository_id, primary_language, discovery_source, created_by
+                ) VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, 'TIER_2', 'ACTIVE', ?, ?, 'CODE_INTELLIGENCE', ?)
+                """,
+                id,
+                tenantId,
+                name,
+                slug,
+                description,
+                ownerUserId,
+                repositoryId,
+                primaryLanguage,
+                createdBy);
+        return findById(tenantId, id).orElseThrow();
+    }
+
+    public Optional<ServiceRecord> findBySlug(UUID tenantId, String slug) {
+        List<ServiceRecord> rows = jdbcTemplate.query("""
+                SELECT id, tenant_id, name, slug, description, owner_team_id, owner_user_id,
+                       owner_contact, criticality_tier, lifecycle_status, version, created_by,
+                       created_at, updated_at
+                FROM registry.services
+                WHERE tenant_id = ? AND slug = ?
+                """, rowMapper, tenantId, slug);
+        return rows.stream().findFirst();
+    }
+
+    public Optional<ServiceRecord> findByRepositoryId(UUID tenantId, UUID repositoryId) {
+        List<ServiceRecord> rows = jdbcTemplate.query("""
+                SELECT id, tenant_id, name, slug, description, owner_team_id, owner_user_id,
+                       owner_contact, criticality_tier, lifecycle_status, version, created_by,
+                       created_at, updated_at
+                FROM registry.services
+                WHERE tenant_id = ? AND repository_id = ?
+                ORDER BY created_at ASC
+                LIMIT 1
+                """, rowMapper, tenantId, repositoryId);
+        return rows.stream().findFirst();
+    }
+
     public Optional<ServiceRecord> findById(UUID tenantId, UUID serviceId) {
         List<ServiceRecord> rows = jdbcTemplate.query("""
                 SELECT id, tenant_id, name, slug, description, owner_team_id, owner_user_id,

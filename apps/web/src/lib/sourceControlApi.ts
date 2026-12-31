@@ -2,6 +2,7 @@ import { apiFetch } from "@/lib/api";
 import type { PagedResponse } from "@/types/platform";
 import type {
   ConnectorProvider,
+  ExtractedSymbolRecord,
   GitHubInstallationRecord,
   GitHubInstallSessionResponse,
   RemoteCommitMetadata,
@@ -11,9 +12,12 @@ import type {
   RepositoryDetailResponse,
   RepositoryRecord,
   RepositoryScanJobRecord,
+  ScanExtractionDetailsResponse,
   ScanJobStatus,
   ScanType,
   SourceControlOverviewResponse,
+  SourceLanguage,
+  SymbolKind,
 } from "@/types/sourceControl";
 
 export async function getSourceControlOverview(tenantId: string): Promise<SourceControlOverviewResponse> {
@@ -212,4 +216,34 @@ export async function retryScanJob(tenantId: string, scanId: string): Promise<Re
     method: "POST",
     tenantId,
   });
+}
+
+export async function getScanExtractionDetails(
+  tenantId: string,
+  scanId: string
+): Promise<ScanExtractionDetailsResponse> {
+  return apiFetch<ScanExtractionDetailsResponse>(`/api/v1/scans/${scanId}/extraction`, { tenantId });
+}
+
+export async function listRepositorySymbols(
+  tenantId: string,
+  repositoryId: string,
+  params: {
+    symbolKind?: SymbolKind | "";
+    language?: SourceLanguage | "";
+    scanJobId?: string;
+    page?: number;
+    size?: number;
+  } = {}
+): Promise<PagedResponse<ExtractedSymbolRecord>> {
+  const qs = new URLSearchParams();
+  if (params.symbolKind) qs.set("symbolKind", params.symbolKind);
+  if (params.language) qs.set("language", params.language);
+  if (params.scanJobId) qs.set("scanJobId", params.scanJobId);
+  qs.set("page", String(params.page ?? 0));
+  qs.set("size", String(params.size ?? 50));
+  return apiFetch<PagedResponse<ExtractedSymbolRecord>>(
+    `/api/v1/repositories/${repositoryId}/symbols?${qs.toString()}`,
+    { tenantId }
+  );
 }

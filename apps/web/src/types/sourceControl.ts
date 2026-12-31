@@ -9,7 +9,11 @@ export type RepositoryConnectionStatus =
   | "ERROR";
 export type RepositoryVisibility = "PUBLIC" | "PRIVATE" | "INTERNAL" | "RESTRICTED";
 export type ScanType = "FULL" | "INCREMENTAL";
-export type ScanJobStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+export type ScanJobStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "PARTIAL_FAILURE" | "FAILED" | "CANCELLED";
+export type SourceLanguage = "JAVA" | "PYTHON" | "TYPESCRIPT" | "JAVASCRIPT" | "OPENAPI" | "UNKNOWN";
+export type FileParseStatus = "PARSED" | "UNSUPPORTED" | "FAILED";
+export type SymbolKind = "ENDPOINT" | "DTO_SCHEMA" | "CONSUMER_CALL_SITE" | "WARNING";
+export type ExtractionConfidence = "HIGH" | "MEDIUM" | "LOW";
 
 export interface GitHubInstallationRecord {
   id: string;
@@ -140,4 +144,49 @@ export interface SourceControlOverviewResponse {
   installations: GitHubInstallationRecord[];
   recentSynchronizations: RepositoryRecord[];
   recentScanJobs: RepositoryScanJobRecord[];
+}
+
+export interface ScanFileHashRecord {
+  id: string;
+  tenantId: string;
+  repositoryId: string;
+  filePath: string;
+  language: SourceLanguage;
+  contentSha256: string;
+  blobSha: string | null;
+  lastCommitSha: string;
+  lastScanJobId: string | null;
+  parseStatus: FileParseStatus;
+  extractedSummaryHash: string;
+  updatedAt: string;
+}
+
+export interface ExtractedSymbolRecord {
+  id: string;
+  tenantId: string;
+  repositoryId: string;
+  scanJobId: string;
+  commitSha: string;
+  filePath: string;
+  language: SourceLanguage;
+  symbolKind: SymbolKind;
+  symbolName: string;
+  httpMethod: string | null;
+  routeTemplate: string | null;
+  controllerOrRouter: string | null;
+  lineNumber: number;
+  confidence: ExtractionConfidence;
+  confidenceScore: number;
+  parserName: string;
+  parserVersion: string;
+  metadata: Record<string, unknown>;
+  symbolFingerprint: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScanExtractionDetailsResponse {
+  scanJob: RepositoryScanJobRecord;
+  fileHashes: ScanFileHashRecord[];
+  symbols: ExtractedSymbolRecord[];
 }

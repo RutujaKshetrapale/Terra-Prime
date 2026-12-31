@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: Acme Payments Service
+  version: 1.0.0
+paths:
+  /api/v1/payments:
+    post:
+      operationId: createPayment
+      responses:
+        "201":
+          description: Payment created
+  /api/v1/payments/{paymentId}:
+    get:
+      operationId: getPayment
+      responses:
+        "200":
+          description: Payment found

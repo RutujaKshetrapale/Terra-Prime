@@ -17,3 +17,7 @@ app:
       max-webhook-body-bytes: 4096
     pubsub:
       enabled: false
+    worker:
+      mode: auto
+    registry:
+      sync-enabled: false

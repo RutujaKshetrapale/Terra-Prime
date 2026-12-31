@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "ai/**"
+      - "workers/**"
       - ".github/workflows/ci-python.yml"
   pull_request:
     paths:
       - "ai/**"
+      - "workers/**"
       - ".github/workflows/ci-python.yml"
 
 jobs:
@@ -28,3 +30,26 @@ jobs:
         run: ruff check .
       - name: Run Pytest
         run: pytest -v
+
+  polyglot-parser-worker-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/polyglot-parser-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Node TypeScript Compiler API & run TS extractor tests
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+      - name: Install Python worker dependencies & run Ruff + Pytest
+        run: |
+          pip install -e ".[dev]"
+          ruff check .
+          pytest -v

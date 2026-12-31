@@ -404,4 +404,156 @@ describe("Stage 4 Source Control & Scan Jobs Pages", () => {
     });
     expect(screen.queryByRole("button", { name: "Queue Scan" })).not.toBeInTheDocument();
   });
+
+  it("displays Stage 5 extraction summary metrics and expandable symbol/warning details", async () => {
+    const completedStage5Scan = {
+      id: SCAN_ID,
+      tenantId: TENANT_A.id,
+      repositoryId: REPO_ID,
+      scanType: "FULL",
+      requestedBy: "eng-1",
+      requestedCommitSha: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001",
+      baseCommitSha: null,
+      branch: "main",
+      prNumber: null,
+      changedFiles: [],
+      idempotencyKey: null,
+      deliveryId: null,
+      status: "COMPLETED",
+      priority: 5,
+      attemptCount: 1,
+      maxAttempts: 3,
+      correlationId: "corr-5",
+      preparationSummary: {
+        stage: "stage-5-extraction",
+        filesScanned: 4,
+        filesSkipped: 2,
+        endpointsDiscovered: 5,
+        callSitesDiscovered: 1,
+        filesUnsupported: 1,
+        warningCount: 1,
+        filesFailed: 0,
+        stages: { discovery: "COMPLETED", extraction: "COMPLETED", registrySync: "SYNCED" },
+      },
+      failureReason: null,
+      version: 1,
+      createdAt: new Date().toISOString(),
+      startedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/v1/auth/me")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                authenticated: true,
+                userId: "eng-1",
+                email: "eng@acme.local",
+                displayName: "Evan Engineer",
+                roles: ["ENGINEER"],
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            )
+          );
+        }
+        if (url.includes("/api/v1/tenants")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ items: [TENANT_A], page: 0, size: 50, totalElements: 1, totalPages: 1 }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            )
+          );
+        }
+        if (url.includes(`/api/v1/scans/${SCAN_ID}/extraction`)) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                scanJob: completedStage5Scan,
+                fileHashes: [
+                  {
+                    id: "55555555-5555-5555-5555-555555555555",
+                    tenantId: TENANT_A.id,
+                    repositoryId: REPO_ID,
+                    filePath: "src/main/java/com/acme/payments/PaymentController.java",
+                    language: "JAVA",
+                    contentSha256: "abc",
+                    blobSha: "b1",
+                    lastCommitSha: "a1b2c3d4e5f6",
+                    lastScanJobId: SCAN_ID,
+                    parseStatus: "PARSED",
+                    extractedSummaryHash: "def",
+                    updatedAt: new Date().toISOString(),
+                  },
+                ],
+                symbols: [
+                  {
+                    id: "66666666-6666-6666-6666-666666666666",
+                    tenantId: TENANT_A.id,
+                    repositoryId: REPO_ID,
+                    scanJobId: SCAN_ID,
+                    commitSha: "a1b2c3d4e5f6",
+                    filePath: "src/main/java/com/acme/payments/PaymentController.java",
+                    language: "JAVA",
+                    symbolKind: "ENDPOINT",
+                    symbolName: "createPayment",
+                    httpMethod: "POST",
+                    routeTemplate: "/api/v1/payments",
+                    controllerOrRouter: "PaymentController",
+                    lineNumber: 29,
+                    confidence: "HIGH",
+                    confidenceScore: 0.85,
+                    parserName: "javaparser+tree-sitter-java",
+                    parserVersion: "3.28.2",
+                    metadata: {},
+                    symbolFingerprint: "fp1",
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                  },
+                ],
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            )
+          );
+        }
+        if (url.includes("/api/v1/scans")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ items: [completedStage5Scan], page: 0, size: 30, totalElements: 1, totalPages: 1 }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            )
+          );
+        }
+        if (url.includes("/api/v1/repositories")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ items: [SAMPLE_REPO], page: 0, size: 50, totalElements: 1, totalPages: 1 }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            )
+          );
+        }
+        return Promise.resolve(new Response(null, { status: 404 }));
+      })
+    );
+
+    renderWithRouter("/scans");
+
+    await waitFor(() => {
+      expect(screen.getByText(/Files Scanned: 4/i)).toBeInTheDocument();
+      expect(screen.getByText(/Skipped \(Cached\): 2/i)).toBeInTheDocument();
+      expect(screen.getByText(/APIs Discovered: 5/i)).toBeInTheDocument();
+      expect(screen.getByText(/Call Sites: 1/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Extraction Details/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("/api/v1/payments")).toBeInTheDocument();
+      expect(screen.getByText(/PaymentController\.java:29/i)).toBeInTheDocument();
+    });
+  });
 });

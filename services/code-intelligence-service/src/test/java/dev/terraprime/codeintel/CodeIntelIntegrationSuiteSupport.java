@@ -27,6 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 
 final class CodeIntelIntegrationSuiteSupport {
@@ -201,6 +202,8 @@ final class CodeIntelIntegrationSuiteSupport {
                         ),
                         "parents", List.of()
                 ));
+            } else if (path.contains("/git/trees/")) {
+                json = objectMapper.writeValueAsBytes(Map.of("sha", "2222222222222222222222222222222222222222", "tree", List.of()));
             } else if (path.endsWith("/commits")) {
                 json = objectMapper.writeValueAsBytes(List.of(Map.of(
                         "sha", "1111111111111111111111111111111111111111",
@@ -233,6 +236,33 @@ final class CodeIntelIntegrationSuiteSupport {
 
         server.start();
         return new GitHubApiStub(server);
+    }
+
+    static RegistryStubServer startRegistryStub(ObjectMapper objectMapper) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        List<JsonNode> capturedSyncs = new CopyOnWriteArrayList<>();
+
+        server.createContext("/internal/v1/registry/discovered-apis", exchange -> {
+            byte[] bodyBytes = exchange.getRequestBody().readAllBytes();
+            capturedSyncs.add(objectMapper.readTree(bodyBytes));
+            byte[] json = objectMapper.writeValueAsBytes(Map.of(
+                    "serviceId", UUID.randomUUID().toString(),
+                    "apiId", UUID.randomUUID().toString(),
+                    "versionId", UUID.randomUUID().toString(),
+                    "deduplicated", false,
+                    "endpointCount", 6,
+                    "duplicateCandidates", List.of(),
+                    "warnings", List.of()
+            ));
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, json.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(json);
+            }
+        });
+
+        server.start();
+        return new RegistryStubServer(server, capturedSyncs);
     }
 
     static void runEndToEndVerification(
@@ -429,7 +459,7 @@ final class CodeIntelIntegrationSuiteSupport {
         }
         assertThat(consumed).isGreaterThanOrEqualTo(2);
 
-        // Verify scan job completed controlled Stage 4 preparation (astParsingImplemented = false)
+        // Verify scan job completed Stage 5 AST & API extraction
         given()
                 .header("Authorization", "Bearer " + viewerAToken)
                 .header("X-Tenant-Id", tenantA.toString())
@@ -438,7 +468,11 @@ final class CodeIntelIntegrationSuiteSupport {
                 .then()
                 .statusCode(200)
                 .body("status", equalTo("COMPLETED"))
-                .body("preparationSummary.astParsingImplemented", equalTo(false));
+                .body("preparationSummary.astParsingImplemented", equalTo(true))
+                .body("preparationSummary.apiExtractionImplemented", equalTo(true))
+                .body("preparationSummary.endpointsDiscovered", greaterThan(0))
+                .body("preparationSummary.callSitesDiscovered", greaterThan(0))
+                .body("preparationSummary.registrySync.synced", equalTo(true));
 
         given()
                 .header("Authorization", "Bearer " + viewerAToken)
@@ -448,9 +482,30 @@ final class CodeIntelIntegrationSuiteSupport {
                 .then()
                 .statusCode(200)
                 .body("status", equalTo("COMPLETED"))
-                .body("preparationSummary.preparedChangedFilesCount", equalTo(2));
+                .body("preparationSummary.preparedChangedFilesCount", equalTo(2))
+                .body("preparationSummary.astParsingImplemented", equalTo(true));
 
-        // 6. Cross-tenant isolation: Tenant B sees 0 repositories & 404 on Tenant A scan/repo
+        given()
+                .header("Authorization", "Bearer " + viewerAToken)
+                .header("X-Tenant-Id", tenantA.toString())
+                .when()
+                .get("/api/v1/scans/" + fullScanId + "/extraction")
+                .then()
+                .statusCode(200)
+                .body("fileHashes.size()", greaterThan(0))
+                .body("symbols.size()", greaterThan(0));
+
+        given()
+                .header("Authorization", "Bearer " + viewerAToken)
+                .header("X-Tenant-Id", tenantA.toString())
+                .queryParam("symbolKind", "ENDPOINT")
+                .when()
+                .get("/api/v1/repositories/" + sampleRepoId + "/symbols")
+                .then()
+                .statusCode(200)
+                .body("totalElements", greaterThan(0));
+
+        // 6. Cross-tenant isolation: Tenant B sees 0 repositories & 404 on Tenant A scan/repo/symbols
         given()
                 .header("Authorization", "Bearer " + adminBToken)
                 .header("X-Tenant-Id", tenantB.toString())
@@ -468,10 +523,24 @@ final class CodeIntelIntegrationSuiteSupport {
                 .then()
                 .statusCode(404);
 
-        // 7. Direct PostgreSQL RLS verification: unset GUC returns 0 rows & pooled connection never leaks Tenant A to Tenant B
+        given()
+                .header("Authorization", "Bearer " + adminBToken)
+                .header("X-Tenant-Id", tenantB.toString())
+                .when()
+                .get("/api/v1/repositories/" + sampleRepoId + "/symbols")
+                .then()
+                .statusCode(404);
+
+        // 7. Direct PostgreSQL RLS verification: unset GUC returns 0 rows across Stage 4 & Stage 5 tables
         Integer unsetCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM code_intel.repositories", Integer.class);
         assertThat(unsetCount).isZero();
+        Integer unsetSymbols = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM code_intel.extracted_symbols", Integer.class);
+        assertThat(unsetSymbols).isZero();
+        Integer unsetHashes = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM code_intel.scan_file_hashes", Integer.class);
+        assertThat(unsetHashes).isZero();
 
         assertThat(capturedAudits).isNotEmpty();
         assertThat(ghInstallId).isNotBlank();
@@ -485,6 +554,13 @@ final class CodeIntelIntegrationSuiteSupport {
     }
 
     record GitHubApiStub(HttpServer server) implements AutoCloseable {
+        @Override
+        public void close() {
+            server.stop(0);
+        }
+    }
+
+    record RegistryStubServer(HttpServer server, List<JsonNode> capturedSyncs) implements AutoCloseable {
         @Override
         public void close() {
             server.stop(0);

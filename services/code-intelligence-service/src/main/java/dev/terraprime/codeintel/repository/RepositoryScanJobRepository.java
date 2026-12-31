@@ -244,6 +244,18 @@ public class RepositoryScanJobRepository {
             UUID tenantId,
             UUID scanId,
             Map<String, Object> summary) {
+        return markCompletedWithStatus(tenantId, scanId, ScanJobStatus.COMPLETED, summary, null);
+    }
+
+    public Optional<RepositoryScanJobRecord> markCompletedWithStatus(
+            UUID tenantId,
+            UUID scanId,
+            ScanJobStatus finalStatus,
+            Map<String, Object> summary,
+            String failureReason) {
+        if (finalStatus != ScanJobStatus.COMPLETED && finalStatus != ScanJobStatus.PARTIAL_FAILURE) {
+            throw new IllegalArgumentException("Expected COMPLETED or PARTIAL_FAILURE, got " + finalStatus);
+        }
         String summaryJson;
         try {
             summaryJson = objectMapper.writeValueAsString(summary != null ? summary : Map.of());
@@ -252,9 +264,9 @@ public class RepositoryScanJobRepository {
         }
         List<RepositoryScanJobRecord> rows = jdbcTemplate.query("""
                 UPDATE code_intel.repository_scan_jobs
-                SET status = 'COMPLETED',
+                SET status = ?,
                     preparation_summary = ?::jsonb,
-                    failure_reason = NULL,
+                    failure_reason = ?,
                     completed_at = now(),
                     version = version + 1,
                     updated_at = now()
@@ -265,7 +277,7 @@ public class RepositoryScanJobRepository {
                           priority, attempt_count, max_attempts, correlation_id,
                           preparation_summary::text, failure_reason, version,
                           created_at, started_at, completed_at, updated_at
-                """, rowMapper, summaryJson, tenantId, scanId);
+                """, rowMapper, finalStatus.name(), summaryJson, failureReason, tenantId, scanId);
         return rows.stream().findFirst();
     }
 
@@ -301,7 +313,7 @@ public class RepositoryScanJobRepository {
                     completed_at = NULL,
                     version = version + 1,
                     updated_at = now()
-                WHERE tenant_id = ? AND id = ? AND status = 'FAILED' AND attempt_count < max_attempts
+                WHERE tenant_id = ? AND id = ? AND status IN ('FAILED', 'PARTIAL_FAILURE') AND attempt_count < max_attempts
                 RETURNING id, tenant_id, repository_id, scan_type, requested_by,
                           requested_commit_sha, base_commit_sha, branch, pr_number,
                           changed_files::text, idempotency_key, delivery_id, status,
